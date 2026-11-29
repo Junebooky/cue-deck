@@ -19,3 +19,14 @@ export function readerTarget(reader,index,holdKey,delta){
  const i=readerPosition(reader,index,holdKey)+delta;
  return i>=0&&i<reader.steps.length?reader.steps[i]:null;
 }
+
+// Resolve the exact clicked dialogue/NAR independently of current playback.
+export function directReadingTarget(reader,blockId){
+ const pos=reader.steps.findIndex(s=>s.blockId===blockId);
+ if(pos<0)return null;
+ const target=reader.steps[pos];
+ if(target.kind==='cue')return target;
+ let anchor=-1;
+ for(let i=pos-1;i>=0;i--){if(reader.steps[i].kind==='cue'){anchor=reader.steps[i].index;break}}
+ return {...target,anchor};
+}

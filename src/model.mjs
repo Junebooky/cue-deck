@@ -45,6 +45,8 @@ export function playback(state,action,count){
     case 'GO':{const i=action.index??state.index+1;return Number.isInteger(i)&&i>=0&&i<count?next(i,false):state}
     case 'PREV':return state.index>0?next(state.index-1,false):state;
     case 'BLACK':return next(state.index,true);
+    // Rebase the cue cursor and blackout in a single atomic command.
+    case 'HOLD':return Number.isInteger(action.index)&&action.index>=-1&&action.index<count?next(action.index,true):state;
     case 'RESTORE':return state.index>=0?next(state.index,false):state;
     case 'RESET':return next(-1,true);
     default:return state;

@@ -10,8 +10,9 @@ export function searchCueTargets(deck,blockId,query,groups=buildCueGroups(deck))
   const targets=buildNumbers(deck).filter(n=>n.key===block.sceneId+':'+block.number&&n.first!==null).map(n=>n.first);
   if(targets.length)return [...new Set(targets)];
  }
- if(!['lyric','place','heading'].includes(block.kind))return [];
- const candidates=deck.frames.flatMap((f,i)=>f.blockId===blockId||groups.ranges.get(i)?.includes(blockId)?[i]:[]);
+ if(!['lyric','place','heading','dialogue','nar'].includes(block.kind))return [];
+ const isReading=['dialogue','nar'].includes(block.kind);
+ const candidates=deck.frames.flatMap((f,i)=>(!isReading||f.kind==='black')&&(f.blockId===blockId||groups.ranges.get(i)?.includes(blockId))?[i]:[]);
  if(candidates.length<=1)return candidates;
  const q=normalize(query);
  const exact=q?candidates.filter(i=>deck.frames[i].columns.some(c=>c.lines.some(line=>normalize(line).includes(q)))):[];
