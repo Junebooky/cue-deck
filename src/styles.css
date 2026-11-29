@@ -197,3 +197,14 @@
 .console .block.place.next:not(.live){--beam-base:#6bb58b;--beam-bright:#c1f0d2;--beam-fade:#6bb58b25;background:#233b30;border-color:#6bb58b;box-shadow:0 5px 10px #0007,0 0 9px #6bb58b25}
 .console .cue-tag.cue-place.armed:not(.on-air){outline-color:#6bb58b}
 .console .cue-tag.cue-place .cue-state.next{background:#36754e;color:#fff}
+
+/* Operator-only arrow forecast, independent of the canonical SPACE preview.
+   Reserve the same single-line space in every state to avoid a jumping monitor. */
+.console .arrow-output-hint{display:flex;align-items:center;gap:7px;flex-shrink:0;min-width:0;min-height:30px;padding:4px 9px;border:1px solid #3b424e;border-radius:5px;background:#232730;color:#aeb9c9;font-size:12px;line-height:20px}
+.console .arrow-output-key{display:inline-flex;align-items:center;justify-content:center;width:22px;height:20px;flex-shrink:0;border:1px solid currentColor;border-radius:3px;font-size:15px;font-weight:700;line-height:1}
+.console .arrow-output-label{white-space:nowrap}
+.console .arrow-output-hint strong{margin-left:auto;min-width:0;white-space:nowrap;font-size:13px;font-weight:750;letter-spacing:.02em}
+.console .arrow-output-hint[data-kind="black"]{border-color:#e1b76c;background:#332b20;color:#ffe0a2;box-shadow:0 0 0 1px #e1b76c25}
+.console .arrow-output-hint[data-kind="black"] strong{font-size:15px;font-weight:800;color:#ffe1a8}
+.console .arrow-output-hint[data-kind="place"]{color:#a8dfbd}
+.console .arrow-output-hint[data-kind="end"]{color:#929ba9}
