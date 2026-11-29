@@ -460,3 +460,32 @@ test('insert BLACK cue right after an existing cue or cue group from Script',asy
  await expect(page.locator('.live-label')).toContainText('005 / 10');
  await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','overlap');
 });
+
+test('search then click any dialogue: exact reader, BLACK, rebased preview and arrows',async({page})=>{
+ const {demo}=await import('../../src/demo.mjs');const d=structuredClone(demo);
+ d.productionId='direct-drama-fixture';d.title='드라마 직접 이동 검증';
+ d.blocks.splice(3,0,{id:'direct-drama',sceneId:'s1',kind:'dialogue',actor:'A',text:'검색어가 아닌 일반 대사'},{id:'direct-drama-next',sceneId:'s1',kind:'dialogue',actor:'B',text:'다음 대사'});
+ await page.goto('/');await page.getByRole('button',{name:'대본 관리'}).click();
+ await page.getByLabel('공연 데이터 파일').setInputFiles({name:'direct-drama.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(d))});
+ await page.locator('.version').filter({hasText:d.title}).getByRole('button',{name:'활성화'}).click();
+ await expect(page.locator('.brand')).toContainText(d.title);await page.getByRole('button',{name:'닫기',exact:true}).click();
+ await page.locator('#block-b9 .block-text').click();await expect(page.locator('.live-label')).toContainText('007 / 9');
+ const search=page.getByRole('textbox',{name:'대사 · 가사 검색'});
+ await search.fill('우리의 길');await expect(page.locator('#block-b4')).toHaveClass(/active-hit/);
+ await expect(page.locator('.live-label')).toContainText('007 / 9');
+ await page.locator('#block-direct-drama .block-text').click();
+ await expect(page.locator('#block-direct-drama')).toHaveClass(/reading-hold/);
+ await expect(page.locator('.live-label')).toContainText('002 / 9');
+ await expect(page.locator('.program-frame .caption-cell')).toHaveCount(0);
+ await expect(page.locator('.preview-label')).toContainText('003');
+ await expect(search).toHaveValue('');
+ await page.keyboard.press('ArrowRight');await expect(page.locator('#block-direct-drama-next')).toHaveClass(/reading-hold/);
+ await page.keyboard.press('ArrowLeft');await expect(page.locator('#block-direct-drama')).toHaveClass(/reading-hold/);
+ await page.keyboard.press('ArrowRight');await expect(page.locator('#block-direct-drama-next')).toHaveClass(/reading-hold/);
+ await page.keyboard.press('ArrowRight');await expect(page.locator('.live-label')).toContainText('003 / 9');
+ await search.fill('준비됐어');await page.locator('#block-b3 .block-text').click();
+ await expect(page.locator('#block-b3')).toHaveClass(/live/);await expect(page.locator('.program-frame .caption-cell')).toHaveCount(0);
+ await search.fill('악보');await page.locator('#block-b2 .block-text').click();
+ await expect(page.locator('#block-b2')).toHaveClass(/reading-hold/);await expect(page.locator('.preview-label')).toContainText('002');
+ await go(page).click();await expect(page.locator('.live-label')).toContainText('002 / 9');
+});

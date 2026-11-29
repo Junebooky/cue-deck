@@ -60,6 +60,14 @@ try{
   assert.equal((await page.evaluate(()=>window.deckAPI.state())).state.index,2);
   await page.locator('.transport .go').click();await captionCount(4);
   assert.equal((await page.evaluate(()=>window.deckAPI.state())).state.index,3);
+  await page.getByRole('button',{name:'대본 검색',exact:true}).click();
+  await page.getByRole('textbox',{name:'대사 · 가사 검색'}).fill('악보');
+  await page.locator('#block-b2 .block-text').click();await captionCount(0);
+  await page.waitForFunction(()=>document.querySelector('#block-b2')?.classList.contains('reading-hold'));
+  const held=await page.evaluate(()=>window.deckAPI.state());
+  assert.equal(held.state.index,0);assert.equal(held.state.blackout,true);
+  await page.locator('.transport .go').click();
+  await page.waitForFunction(()=>document.querySelector('.live-label')?.textContent.includes('002 / 9'));
   await nativeKey('Escape');
   await page.getByRole('button',{name:'공연 종료 · Enter'}).click();await captionCount(0);
   assert.equal((await page.evaluate(()=>window.deckAPI.state())).output.open,false);

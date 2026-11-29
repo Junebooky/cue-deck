@@ -7,3 +7,14 @@ test('cannot anchor a sung frame to dialogue',()=>{let d=structuredClone(demo);d
 test('a completely empty lane remains valid in overlap but entirely empty captions are rejected',()=>{const d=structuredClone(demo);d.frames[3].columns[1].lines=['',''];assert.equal(validatePackage(d).frames[3].columns[1].lines.length,2);d.frames[3].columns[0].lines=['',''];assert.throws(()=>validatePackage(d))});
 
 test('source formatting must reconstruct the exact original paragraph and table cells',()=>{const d=structuredClone(demo);d.blocks[3].runs=[{text:d.blocks[3].text,bold:true,red:false}];d.blocks[4].sourceCells=['가사',''];d.blocks[4].cellRuns=[[{text:'가사',red:true}],[]];assert.equal(validatePackage(d).frames.length,9);d.blocks[4].cellRuns[0][0].text='다른 가사';assert.throws(()=>validatePackage(d));delete d.blocks[4].cellRuns;d.blocks[3].runs[0].text='다른 가사';assert.throws(()=>validatePackage(d))});
+
+test('HOLD rebases cue and blackouts atomically without exposing captions',()=>{
+ const live=playback(initialPlayback(),{type:'GO',index:6},9);
+ const held=playback(live,{type:'HOLD',index:0},9);
+ assert.equal(held.index,0);assert.equal(held.sequence,live.sequence+1);assert.deepEqual(viewFor(demo,held),{kind:'black',columns:[]});
+ const before=playback(held,{type:'HOLD',index:-1},9);assert.equal(before.index,-1);assert.equal(viewFor(demo,before).kind,'black');
+ assert.equal(playback(held,{type:'HOLD',index:9},9),held);
+ assert.equal(playback(held,{type:'HOLD',index:-2},9),held);
+ assert.equal(playback(held,{type:'HOLD'},9),held);
+ assert.equal(playback(held,{type:'GO'},9).index,1);
+});

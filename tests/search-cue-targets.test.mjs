@@ -23,9 +23,9 @@ test('a confirmed number heading resolves its first sung frame',()=>{
  d.blocks.splice(3,0,{id:'heading',sceneId:'s1',kind:'heading',actor:'',number:'M01',text:'M01. 테스트 넘버'});
  assert.deepEqual(searchCueTargets(d,'heading','M01'),[2]);
 });
-test('dialogue and unanchored lyrics never guess a future frame',()=>{
+test('dialogue resolves only its own BLACK cue, never a future frame',()=>{
  assert.deepEqual(searchCueTargets(demo,'b2','악보'),[]);
- assert.deepEqual(searchCueTargets(demo,'b3','준비됐어'),[]);
+ assert.deepEqual(searchCueTargets(demo,'b3','준비됐어'),[1]);
  assert.deepEqual(searchCueTargets(demo,'missing','가사'),[]);
 });
 test('multiple slides anchored to one block require an exact unique lyric or explicit selection',()=>{

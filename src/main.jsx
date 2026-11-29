@@ -15,7 +15,7 @@ import {editedHeading} from './number-search.mjs';
 import {buildCueGroups} from './cue-groups.mjs';
 import {searchCueTargets} from './search-cue-targets.mjs';
 import {displaySource} from './source-display.mjs';
-import {buildReaderSteps,readerTarget} from './reader-steps.mjs';
+import {buildReaderSteps,readerTarget,directReadingTarget} from './reader-steps.mjs';
 import {currentTarget} from './rehearsal.mjs';
 import {shortcutLetter,blockedShortcutTarget} from './shortcuts.mjs';
 import {useRehearsal} from './useRehearsal.js';
@@ -159,7 +159,16 @@ function Operator(){
  const command=async(type,index)=>{if(inFlight.current)return;const result=await run(async()=>{if(api)return api.command({type,index});const s=latest.current;return {...s,state:playback(s.state,{type,index},s.deck.frames.length)}});if(result&&['GO','PREV'].includes(type)){setHoldCursor(null);if(follow){setFocusSearch(false);setQuery('');setBrowseScene(null);const id=result.deck.frames[result.state.index]?.blockId;queueJump(id)}}return result};
  const openNumberSearch=()=>{if(libraryReady&&!busy&&!output.testing){setError('');setDialog('numbers')}};
  const locateNumber=index=>{setDialog(null);setFocusSearch(false);setQuery('');browse(frames[index]?.blockId)};
- const sendCard=async index=>{if(disabled||inFlight.current||!Number.isInteger(index)||!frames[index]||latest.current.active!==snap.active)return;const r=await command('GO',index);if(r&&r.state.index===index){setFocusSearch(false);setQuery('');setBrowseScene(null);queueJump(r.deck.frames[index]?.blockId)}};
+ const sendCard=async index=>{if(disabled||inFlight.current||!Number.isInteger(index)||!frames[index]||latest.current.active!==snap.active)return;const r=await command('GO',index);if(r&&r.state.index===index){searchInput.current?.blur();setFocusSearch(false);setQuery('');setBrowseScene(null);queueJump(r.deck.frames[index]?.blockId)}};
+ const sendReadingCard=async target=>{
+  if(!target||disabled||inFlight.current||latest.current.active!==snap.active)return;
+  if(target.kind==='cue'){await sendCard(target.index);return}
+  const before=latest.current;
+  const result=await command('HOLD',target.anchor);
+  if(!result||result.active!==before.active||result.state.index!==target.anchor||viewFor(result.deck,result.state).kind!=='black')return;
+  setHoldCursor({active:result.active,index:result.state.index,key:target.key});
+  searchInput.current?.blur();setFocusSearch(false);setQuery('');setBrowseScene(null);queueJump(target.blockId,true);
+ };
  const locateSearchCue=index=>{if(frames[index])browse(frames[index].blockId)};
  const go=()=>{if(next===null||disabled)return;command('GO',next)};
  const disabled=!libraryReady||busy||output.testing||(output.open&&!output.ready);
@@ -300,10 +309,12 @@ function Operator(){
  const unitCue=unit.index??frameByBlock.get(unit.blocks[0].id)?.[0];
  const summary=unit.blocks.map(b=>displaySource(b).text).join(' / ').replace(/\s+/g,' ').trim();
  const noteCount=unit.blocks.reduce((sum,b)=>sum+(notesByKey.get('read:'+b.id)||0),0)+(unitCue==null?0:notesByKey.get('cue:'+frames[unitCue].id)||0);
- const clickable=grouped?unit.index!=null:(frameByBlock.get(unit.blocks[0].id)||[]).length===1;
+ const block=unit.blocks[0];
+ const readingTarget=!grouped&&['dialogue','nar'].includes(block.kind)?directReadingTarget(reading,block.id):null;
+ const clickable=!!readingTarget||(grouped?unit.index!=null:(frameByBlock.get(block.id)||[]).length===1);
  const wrap=content=><div key={unit.key} className={'reader-unit'+(compact?' past-unit':'')}>
  {compact&&<button className="past-summary" aria-expanded={expanded} aria-label={'이전 대본 '+(unitCue==null?unit.blocks[0].id:'큐 '+num(unitCue))} onClick={()=>togglePast(unit.key)} title={summary}><span className="past-id">{unitCue==null?(blockKinds[unit.blocks[0].kind]||'이전'):num(unitCue)}</span><span className="past-text">{summary}</span>{noteCount>0&&<span className="past-mark">⚑ {noteCount}</span>}<span aria-hidden="true">{expanded?'▴':'▾'}</span></button>}
- <div className={'reader-unit-content'+(clickable?' cue-clickable':'')} hidden={isCollapsed} data-direct-cue={clickable?unitCue:undefined} title={clickable?'클릭하면 이 큐를 즉시 송출합니다':undefined} onClick={e=>{if(!clickable||disabled||e.target.closest('button,input,select,textarea,a')||window.getSelection()?.toString())return;sendCard(unitCue)}}>{content}</div></div>;
+ <div className={'reader-unit-content'+(clickable?' cue-clickable':'')} hidden={isCollapsed} data-direct-cue={clickable?unitCue:undefined} title={readingTarget?'클릭하면 해당 대사로 이동하고 BLACK을 송출합니다':clickable?'클릭하면 이 큐를 즉시 송출합니다':undefined} onClick={e=>{if(!clickable||disabled||e.target.closest('button,input,select,textarea,a')||window.getSelection()?.toString())return;if(readingTarget)sendReadingCard(readingTarget);else sendCard(unitCue)}}>{content}</div></div>;
  const i=unit.index;
  const groupStatus=i===liveIndex?'LIVE':i===next?'NEXT':null;
  const renderBlock=(b)=>{
@@ -323,7 +334,7 @@ function Operator(){
  })}
  </div></section>
  <Splitter label="송출 모니터 너비" value={widths.right} min={260} max={600} direction={-1} onChange={v=>setPref('monitorWidth',v)} onReset={()=>setPref('monitorWidth',defaultPrefs.monitorWidth)}/>
- <aside className="monitors panel"><div className="monitor-label live-label"><div className="program-title"><i className="program-lamp" aria-hidden="true"/> PROGRAM <small className="program-mode">{output.localOnly?'LOCAL':output.ready?'ON AIR':output.open?'WAIT':'PREVIEW'}</small></div><span>{num(state.index)} / {frames.length} {state.index>=0&&editButton(state.index)}</span></div><OperatorCaption view={output.testing?output.testView??black:viewFor(deck,state)} variant="program" scale={captionScale} font={captionFont} ratios={programRatios} typography={programStyle}/><div className="monitor-label preview-label" data-kind={preview.kind}>● PREVIEW <span>{num(next)} {next!==null&&editButton(next)}</span></div><OperatorCaption view={preview} variant="preview" scale={captionScale} font={captionFont} ratios={previewRatios} typography={previewStyle}/>{preview.kind==='solo'&&<button className="width-edit-button" disabled={busy||!libraryReady||(output.open&&next===state.index)} onClick={()=>openStyle(next,true)}>장문 · 큐 스타일 조절</button>}{preview.kind==='overlap'&&<button className="width-edit-button" disabled={busy||!libraryReady||(output.open&&next===state.index)} onClick={()=>openWidths(next)}>{presentCaption(preview).kind==='solo'?'가창 1명 · 전체 너비 검수':('열 너비 · '+(previewRatios?previewRatios.join(':'):'AUTO')+' · 조절')}</button>}<div className="trigger"><div className="trigger-heading"><span className="muted text-xs">GO TRIGGER</span>{next!==null&&<span className={'cue-tag cue-'+frames[next].kind}><CueLabel kind={frames[next].kind} status="NEXT"/></span>}</div><b>{next===null?'마지막 큐 완료':frames[next].trigger}</b></div><div className="muted text-xs tracking-widest">UP NEXT</div>{frames.slice((next??frames.length)+1,(next??frames.length)+4).map(f=><div className="upnext" key={f.id}><small>{num(frames.indexOf(f))}</small><span className={'mini-kind cue-'+f.kind}>{cueKinds[f.kind]}</span><span>{f.trigger}</span></div>)}</aside>
+ <aside className="monitors panel"><div className="monitor-label live-label"><div className="program-title"><i className="program-lamp" aria-hidden="true"/> PROGRAM <small className="program-mode">{output.localOnly?'LOCAL':output.ready?'ON AIR':output.open?'WAIT':'PREVIEW'}</small></div><span>{holdStep&&<small title={navigation.blockById.get(holdStep.blockId)?.text}>READ · BLACK · </small>}{num(state.index)} / {frames.length} {!holdStep&&state.index>=0&&editButton(state.index)}</span></div><OperatorCaption view={output.testing?output.testView??black:viewFor(deck,state)} variant="program" scale={captionScale} font={captionFont} ratios={programRatios} typography={programStyle}/><div className="monitor-label preview-label" data-kind={preview.kind}>● PREVIEW <span>{num(next)} {next!==null&&editButton(next)}</span></div><OperatorCaption view={preview} variant="preview" scale={captionScale} font={captionFont} ratios={previewRatios} typography={previewStyle}/>{preview.kind==='solo'&&<button className="width-edit-button" disabled={busy||!libraryReady||(output.open&&next===state.index)} onClick={()=>openStyle(next,true)}>장문 · 큐 스타일 조절</button>}{preview.kind==='overlap'&&<button className="width-edit-button" disabled={busy||!libraryReady||(output.open&&next===state.index)} onClick={()=>openWidths(next)}>{presentCaption(preview).kind==='solo'?'가창 1명 · 전체 너비 검수':('열 너비 · '+(previewRatios?previewRatios.join(':'):'AUTO')+' · 조절')}</button>}<div className="trigger"><div className="trigger-heading"><span className="muted text-xs">GO TRIGGER</span>{next!==null&&<span className={'cue-tag cue-'+frames[next].kind}><CueLabel kind={frames[next].kind} status="NEXT"/></span>}</div><b>{next===null?'마지막 큐 완료':frames[next].trigger}</b></div><div className="muted text-xs tracking-widest">UP NEXT</div>{frames.slice((next??frames.length)+1,(next??frames.length)+4).map(f=><div className="upnext" key={f.id}><small>{num(frames.indexOf(f))}</small><span className={'mini-kind cue-'+f.kind}>{cueKinds[f.kind]}</span><span>{f.trigger}</span></div>)}</aside>
  </div>
  {output.error&&!output.open&&<div className="output-failure" role="status">{output.error}</div>}{error&&<div role="alert" className="error">{error}<button onClick={()=>setError('')}>닫기</button></div>}
  {shortcutNotice&&<div className="shortcut-feedback" role="status">{shortcutNotice}</div>}
