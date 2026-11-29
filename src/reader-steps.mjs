@@ -30,3 +30,17 @@ export function directReadingTarget(reader,blockId){
  for(let i=pos-1;i>=0;i--){if(reader.steps[i].kind==='cue'){anchor=reader.steps[i].index;break}}
  return {...target,anchor};
 }
+
+// The arrow follows the full reader, whereas SPACE and PREVIEW follow canonical cues.
+export function readerOutputHint(deck,target){
+ if(!target)return {kind:'end',label:'종료'};
+ const block=deck.blocks.find(b=>b.id===target.blockId);
+ const frame=target.kind==='cue'?deck.frames[target.index]:null;
+ if(target.kind==='hold'||frame?.kind==='black'){
+  const source=block?.kind==='dialogue'?'드라마':block?.kind==='nar'?'NAR':null;
+  return {kind:'black',label:source?'BLACK · '+source:'BLACK',source};
+ }
+ if(frame?.kind==='place')return {kind:'place',label:'시간 · 장소'};
+ if(frame?.kind==='solo'||frame?.kind==='overlap')return {kind:'lyric',label:'가사'};
+ return {kind:'end',label:'종료'};
+}

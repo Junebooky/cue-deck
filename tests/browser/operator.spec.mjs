@@ -489,3 +489,22 @@ test('search then click any dialogue: exact reader, BLACK, rebased preview and a
  await expect(page.locator('#block-b2')).toHaveClass(/reading-hold/);await expect(page.locator('.preview-label')).toContainText('002');
  await go(page).click();await expect(page.locator('.live-label')).toContainText('002 / 9');
 });
+
+test('right monitor forecasts the actual next arrow even when canonical preview is a lyric',async({page})=>{
+ const {demo}=await import('../../src/demo.mjs');const d=structuredClone(demo);
+ d.productionId='arrow-hint-fixture';d.title='다음 BLACK 우측 표시 검증';
+ d.blocks.splice(4,0,{id:'next-drama',sceneId:'s1',kind:'dialogue',actor:'A',text:'가사 중간 드라마'},{id:'next-nar',sceneId:'s1',kind:'nar',actor:'NAR',text:'가사 중간 NAR'});
+ await page.goto('/');await page.getByRole('button',{name:'대본 관리'}).click();
+ await page.getByLabel('공연 데이터 파일').setInputFiles({name:'arrow-hint.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(d))});
+ await page.locator('.version').filter({hasText:d.title}).getByRole('button',{name:'활성화'}).click();
+ await expect(page.locator('.brand')).toContainText(d.title);await page.getByRole('button',{name:'닫기',exact:true}).click();
+ const hint=page.locator('.monitors .arrow-output-hint'),preview=page.locator('.monitors .preview-frame'),program=page.locator('.monitors .program-frame');
+ await expect(hint).toHaveAttribute('data-kind','place');
+ await page.locator('#block-b4 .block-text').click();await expect(program).toHaveAttribute('data-kind','solo');
+ await expect(preview).toHaveAttribute('data-kind','overlap');await expect(hint).toContainText('BLACK · 드라마');
+ await page.keyboard.press('ArrowRight');await expect(program).toHaveAttribute('data-kind','black');await expect(hint).toContainText('BLACK · NAR');
+ await page.keyboard.press('ArrowRight');await expect(hint).toHaveAttribute('data-kind','lyric');await expect(program).toHaveAttribute('data-kind','black');
+ await page.keyboard.press('ArrowRight');await expect(program).toHaveAttribute('data-kind','overlap');await expect(hint).toContainText('BLACK · 드라마');await expect(preview).toHaveAttribute('data-kind','black');
+ await page.keyboard.press('ArrowLeft');await expect(hint).toHaveAttribute('data-kind','lyric');
+ await page.locator('#block-b11 .block-text').click();await expect(hint).toHaveAttribute('data-kind','end');
+});
