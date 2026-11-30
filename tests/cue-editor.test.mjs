@@ -114,3 +114,12 @@ test('projection preserves frame order even when insertion splits a legacy share
  const display=readerDeck(next);assert.deepEqual(buildReaderSteps(display).steps.filter(s=>s.kind==='cue').map(s=>s.index),next.frames.map((_,i)=>i));
  assert.equal(display.frames[3].blockId,readerBlockId(next.frames[3],next));assert.equal(display.frames[4].blockId,readerBlockId(next.frames[4],next));assert.deepEqual(next.blocks,d.blocks);
 });
+
+test('drama overlay adds a reader-only BLACK step, deletes original and restores history',()=>{
+ const add=applyShowEdit(demo,{action:'add-drama',afterBlockId:'b3',blockId:'drama-new-1234',actor:'배우 A',text:'새 대사',expectedEditCount:0});const a=recordShowChange(demo,add,'드라마 추가');
+ assert.deepEqual(a.blocks,demo.blocks);assert.deepEqual(a.frames,demo.frames);assert.equal(readerDeck(a).blocks.find(b=>b.id==='drama-new-1234').kind,'dialogue');
+ const steps=buildReaderSteps(readerDeck(a)).steps;assert.equal(steps[steps.findIndex(s=>s.blockId==='b3')+1].blockId,'drama-new-1234');assert.equal(steps.find(s=>s.blockId==='drama-new-1234').kind,'hold');
+ const b=recordShowChange(a,applyShowEdit(a,{action:'delete-drama',blockId:'b3',expectedEditCount:1}),'드라마 삭제');assert.equal(b.frames.length,8);assert.ok(!readerDeck(b).blocks.some(b=>b.id==='b3'));assert.ok(readerDeck(b).blocks.some(b=>b.id==='drama-new-1234'));assert.deepEqual(readWorkingDeck(demo,b),b);
+ const undo=applyShowEdit(b,{action:'undo',expectedEditCount:2});assert.deepEqual(undo.frames,demo.frames);assert.ok(readerDeck(undo).blocks.some(b=>b.id==='b3'));const redo=applyShowEdit(undo,{action:'redo',expectedEditCount:3});assert.equal(redo.frames.length,8);
+ const deleted=applyShowEdit(redo,{action:'delete-drama',blockId:'drama-new-1234',expectedEditCount:4});assert.ok(!readerDeck(deleted).blocks.some(b=>b.id==='drama-new-1234'));assert.throws(()=>applyShowEdit(demo,{action:'delete-drama',blockId:'b4',expectedEditCount:0}));
+});
