@@ -576,3 +576,9 @@ test('opening transparent logo starts at top (-35%), adjusts vertically and pers
  await page.getByRole('button',{name:/오프닝 로고 위치 · \+15% · 조절/}).click();await page.getByRole('button',{name:'최상단',exact:true}).click();await page.getByRole('button',{name:'스타일 적용'}).click();
  await expect(logo).toHaveAttribute('data-y-offset','-35');
 });
+
+test('opening image is raised equally in Program and audience without clipping artwork',async({page})=>{
+ const geometry=async(root)=>root.locator('.opening-image').evaluate(img=>{const r=img.parentElement.getBoundingClientRect(),i=img.getBoundingClientRect(),h=img.parentElement.clientHeight;return {center:((i.top+i.bottom-r.top-r.bottom)/2)/h,top:i.top-r.top,bottom:r.bottom-i.bottom,fit:getComputedStyle(img).objectFit,loaded:img.complete&&img.naturalWidth>0}});
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();const program=page.locator('.program-frame');await expect(program).toHaveAttribute('data-kind','opening');await expect.poll(async()=> (await geometry(program)).loaded).toBe(true);const p=await geometry(program);expect(p.center).toBeCloseTo(-.35,1);expect(p.bottom).toBeGreaterThan(0);expect(p.fit).toBe('contain');
+ await page.addInitScript(()=>{window.deckAPI={outputState:async()=>({sequence:1,view:{kind:'opening',columns:[]},captionScale:100}),onOutput:()=>()=>{},ack:()=>{}}});await page.goto('/?mode=audience');const audience=page.locator('.audience-caption');await expect(audience).toHaveAttribute('data-kind','opening');await expect.poll(async()=> (await geometry(audience)).loaded).toBe(true);const q=await geometry(audience);expect(q.center).toBeCloseTo(-.35,1);expect(q.bottom).toBeGreaterThan(0);expect(q.fit).toBe('contain');
+});
