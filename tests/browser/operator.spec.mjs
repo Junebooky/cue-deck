@@ -519,9 +519,14 @@ test('insert independent solo and duet cards, search, send and persist without n
  dlg=page.getByRole('dialog',{name:'큐 추가'});await dlg.getByLabel('큐 유형').selectOption('overlap');
  await dlg.getByLabel('왼쪽 배우').fill('A');await dlg.getByLabel('오른쪽 배우').fill('B');
  await dlg.getByRole('textbox',{name:'추가 가사',exact:true}).fill('왼쪽 가사\n둘째 줄');await dlg.getByRole('textbox',{name:'두 번째 가사'}).fill('오른쪽 가사');
- await expect(dlg.locator('.preview-frame')).toHaveAttribute('data-kind','overlap');await dlg.getByRole('button',{name:'큐 추가 저장'}).click();await expect(dlg).toHaveCount(0);await expect(cards).toHaveCount(2);
+ await expect(dlg.locator('.preview-frame')).toHaveAttribute('data-kind','overlap');await dlg.getByLabel('좌우 자막 너비').fill('60');await dlg.getByRole('button',{name:'큐 추가 저장'}).click();await expect(dlg).toHaveCount(0);await expect(cards).toHaveCount(2);
  await page.getByRole('textbox',{name:'대사 · 가사 검색'}).fill('새로운 삽입 가사');await expect(cards.first()).toHaveClass(/active-hit/);
  await cards.first().locator('.block-text').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','solo');await expect(page.locator('.preview-frame')).toHaveAttribute('data-kind','overlap');
  await page.keyboard.press('ArrowRight');await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','overlap');await expect(page.locator('.live-label')).toContainText('005 / 11');
  await page.reload();await expect(cards).toHaveCount(2);await expect(page.locator('.live-label')).toContainText('/ 11');
+ await cards.nth(1).locator('.block-text').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-ratios','60:40');
+ await page.getByRole('button',{name:'대본 관리'}).click();await expect(page.locator('.version')).toHaveCount(1);await page.getByRole('button',{name:'수정 이력 · Undo / Redo'}).click();const history=page.getByRole('dialog',{name:'수정 이력'});
+ await history.getByRole('button',{name:'↶ 실행 취소'}).click();await expect(cards).toHaveCount(1);
+ await history.getByRole('button',{name:'↷ 다시 실행'}).click();await expect(cards).toHaveCount(2);await history.getByRole('button',{name:'닫기'}).click();
+ await cards.nth(1).getByRole('button',{name:'큐 005 수정'}).click();const editor=page.getByRole('dialog',{name:'자막 편집'});await editor.getByRole('textbox',{name:'가사 2'}).fill('');await editor.getByRole('button',{name:'저장',exact:true}).click();await expect(editor).toHaveCount(0);await cards.nth(1).locator('.block-text').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','solo');
 });

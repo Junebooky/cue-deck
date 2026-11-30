@@ -44,7 +44,7 @@ export default function CueEditor({deck,frameId,settings,widths,busy,error,onSav
   {frame.operatorInserted?<small className="muted">추가 큐 · 기존 삽입 위치 유지</small>:<label>송출 위치 · 연결할 첫 대본 카드<select value={start} disabled={busy} onChange={e=>{setStart(e.target.value);setCount(1)}}>{anchors.map(b=><option key={b.id} value={b.id}>{positions.get(b.id)+1} · {b.actor} · {b.text.slice(0,110)}</option>)}</select></label>}
   {!frame.operatorInserted&&(isLyric||(frame.kind==='black'&&limit>1))&&<label>연결할 연속 카드 수<select disabled={busy} value={count} onChange={e=>setCount(Number(e.target.value))}>{Array.from({length:limit},(_,i)=><option key={i} value={i+1}>{i+1}개</option>)}</select></label>}
   <div className="cue-editor-source">{consecutive.slice(0,count).map(b=><div key={b.id}>{b.text}</div>)}</div>
-  <small className="muted">같은 장면·넘버의 다른 큐가 사용하지 않는 카드만 선택할 수 있습니다. 연결 위치에 따라 큐 순서는 자동 정렬됩니다.</small>
+  {!frame.operatorInserted&&<small className="muted">같은 장면·넘버의 다른 큐가 사용하지 않는 카드만 선택할 수 있습니다. 연결 위치에 따라 큐 순서는 자동 정렬됩니다.</small>}
   <label>GO TRIGGER<input value={trigger} disabled={busy} onChange={e=>setTrigger(e.target.value)}/></label>
   {(localError||error)&&<p role="alert" className="import-error">{localError||error}</p>}
   <div className="review-actions"><button className="danger" disabled={busy||deck.frames.length<=1} onClick={onDelete}>큐 삭제</button><button disabled={busy} onClick={onClose}>취소</button><button className="primary" disabled={busy} onClick={save}>저장</button></div>
