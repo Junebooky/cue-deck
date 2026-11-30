@@ -5,7 +5,7 @@ export const MIN_Y_OFFSET=-40,MAX_Y_OFFSET=40,CAPTION_SAFE_MARGIN=.07;
 export function safeCaptionOffset(height,contentHeight,requested){
  const limit=Math.max(0,(height*(1-2*CAPTION_SAFE_MARGIN)-contentHeight)/2);
  const desired=height*requested/100;
- return Math.max(-limit,Math.min(limit,desired));
+ return Math.max(-limit,Math.min(limit,desired))||0;
 }
 export const DEFAULT_STYLE=Object.freeze({font:'pretendard',scale:100,weight:600,lineHeight:1.5,tracking:0,yOffset:0,policy:'prefer-two'});
 export const PRESETS={standard:DEFAULT_STYLE,readable:{...DEFAULT_STYLE,font:'noto-sans',scale:110,weight:700,lineHeight:1.65},classic:{...DEFAULT_STYLE,font:'noto-serif',scale:105,weight:500,lineHeight:1.65}};
