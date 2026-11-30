@@ -1,6 +1,6 @@
 import {presentCaption} from './caption-presentation.mjs';
 import {captionFamily} from './caption-fonts.mjs';
-import {captionTarget,MIN_SCALE} from './caption-scale.mjs';
+import {captionTarget,AUTO_READABILITY_SCALE} from './caption-scale.mjs';
 import {styleForRender,authoredLines,CAPTION_SAFE_MARGIN} from './caption-style.mjs';
 import {autoWidths,equalWidths,readWidths} from './caption-widths.mjs';
 // Use the same canonical audience canvas for all previews, so AUTO ratios do not
@@ -12,7 +12,7 @@ export function measureLayout(sourceView,font,scale,manual,typography){
  if(n<2)return {ratios:equalWidths(Math.max(n,1)),risk:false,shrink:false};
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
  if(!ctx)return {ratios:readWidths(manual,n)??equalWidths(n),risk:false,shrink:false};
- const family=captionFamily(font),target=captionTarget(1920,1080,n,style.scale)*style.relative/100,floor=captionTarget(1920,1080,n,MIN_SCALE);
+ const family=captionFamily(font),target=captionTarget(1920,1080,n,style.scale)*style.relative/100,floor=captionTarget(1920,1080,n,AUTO_READABILITY_SCALE);
  const demand=view.columns.map(c=>{
   ctx.font=style.weight+' '+target+'px '+family;
   const width=line=>ctx.measureText(line).width+Math.max(0,Array.from(line).length-1)*style.tracking*target;

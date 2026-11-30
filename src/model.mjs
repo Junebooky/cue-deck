@@ -40,17 +40,19 @@ export function validatePackage(p) {
   return structuredClone(p);
 }
 export const initialPlayback=()=>({index:-1,blackout:true,sequence:0});
+export const openingPlayback=()=>({...initialPlayback(),opening:true,blackout:false});
 export function playback(state,action,count){
-  const next=(index,blackout)=>({...state,index,blackout,sequence:state.sequence+1});
+  const next=(index,blackout,opening=false)=>({...state,index,blackout,opening,sequence:state.sequence+1});
   switch(action.type){
     case 'GO':{const i=action.index??state.index+1;return Number.isInteger(i)&&i>=0&&i<count?next(i,false):state}
     case 'PREV':return state.index>0?next(state.index-1,false):state;
-    case 'BLACK':return next(state.index,true);
+    case 'OPENING':return next(-1,false,true);
+    case 'BLACK':return next(state.index,true,!!state.opening);
     // Rebase the cue cursor and blackout in a single atomic command.
     case 'HOLD':return Number.isInteger(action.index)&&action.index>=-1&&action.index<count?next(action.index,true):state;
-    case 'RESTORE':return state.index>=0?next(state.index,false):state;
+    case 'RESTORE':return state.index>=0||state.opening?next(state.index,false,!!state.opening):state;
     case 'RESET':return next(-1,true);
     default:return state;
   }
 }
-export function viewFor(deck,state){const f=deck.frames[state.index];return state.blackout||!f||f.kind==='black'?{kind:'black',columns:[]}:{kind:f.kind,columns:f.columns}}
+export function viewFor(deck,state){if(state.opening&&!state.blackout)return {kind:'opening',columns:[]};const f=deck.frames[state.index];return state.blackout||!f||f.kind==='black'?{kind:'black',columns:[]}:{kind:f.kind,columns:f.columns}}

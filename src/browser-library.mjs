@@ -1,4 +1,4 @@
-import {validatePackage,initialPlayback} from './model.mjs';
+import {validatePackage,openingPlayback} from './model.mjs';
 import {applyShowEdit,showEditLabel,readWorkingDeck,assertEditBase} from './cue-editor.mjs';
 import {readHistory,recordShowChange} from './show-history.mjs';
 import {validateNumberTitles} from './number-search.mjs';
@@ -35,7 +35,7 @@ export async function readLibrary(includeWorking=true){
  return {versions,active:versions.has(selected)?selected:'demo'};
 }
 function snapshot(lib,previous,reset=false){
- return {...previous,revision:previous.revision+1,active:lib.active,deck:lib.versions.get(lib.active),state:reset?{...initialPlayback(),sequence:previous.state.sequence+1}:previous.state,versions:[...lib.versions].map(([id,d])=>({id,title:d.title,revision:d.revision,count:d.frames.length}))};
+ return {...previous,revision:previous.revision+1,active:lib.active,deck:lib.versions.get(lib.active),state:reset?{...openingPlayback(),sequence:previous.state.sequence+1}:previous.state,versions:[...lib.versions].map(([id,d])=>({id,title:d.title,revision:d.revision,count:d.frames.length}))};
 }
 export async function saveBrowserWidths(active,overrides,previous){return saveWorking(active,previous,null,overrides)}
 export async function saveBrowserStyle(active,value,previous){return saveWorking(active,previous,value,null)}
@@ -88,7 +88,7 @@ async function saveWorking(expected,previous,style,widths,patch=null){
  const currentId=previous.deck.frames[previous.state.index]?.id;
  const index=currentId?candidate.frames.findIndex(f=>f.id===currentId):-1;
  return {...previous,revision:previous.revision+1,deck:candidate,versions:previous.versions.map(v=>v.id===expected?{...v,count:candidate.frames.length}:v),captionSettings:candidate.performanceSettings.captionSettings,captionWidths:candidate.performanceSettings.captionWidths,
-  state:patch?{...previous.state,index,blackout:previous.state.blackout||index<0,sequence:previous.state.sequence+1}:previous.state};
+  state:patch?{...previous.state,index,blackout:previous.state.blackout||index<0&&!previous.state.opening,sequence:previous.state.sequence+1}:previous.state};
 }
 export async function compareBrowserDeck(id){
  const lib=await readLibrary();if(!lib.versions.has(id))throw new Error('대본 버전을 찾을 수 없습니다');

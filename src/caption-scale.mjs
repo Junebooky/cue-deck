@@ -1,4 +1,6 @@
-export const MIN_SCALE=90,MAX_SCALE=120,DEFAULT_SCALE=100,SCALE_STEP=5;
+export const MIN_SCALE=30,MAX_SCALE=120,DEFAULT_SCALE=100,SCALE_STEP=5;
+// Preserve the existing automatic readability floor independently of manual range.
+export const AUTO_READABILITY_SCALE=90;
 export function validScale(value){return Number.isInteger(value)&&value>=MIN_SCALE&&value<=MAX_SCALE&&value%SCALE_STEP===0}
 export function readScale(value){return validScale(value)?value:DEFAULT_SCALE}
 export function captionTarget(width,height,columns,scale=DEFAULT_SCALE,monitor=false){

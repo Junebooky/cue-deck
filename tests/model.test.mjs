@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {demo} from '../src/demo.mjs';import {validatePackage,initialPlayback,playback,viewFor} from '../src/model.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {demo} from '../src/demo.mjs';import {validatePackage,initialPlayback,openingPlayback,playback,viewFor} from '../src/model.mjs';
 test('sample package valid; duplicate ids and backwards ordering rejected',()=>{assert.equal(validatePackage(demo).frames.length,9);let d=structuredClone(demo);d.frames[1].id=d.frames[0].id;assert.throws(()=>validatePackage(d));d=structuredClone(demo);d.frames.reverse();assert.throws(()=>validatePackage(d))});
 test('overlap preserves empty row and rejects misaligned lanes',()=>{let d=validatePackage(demo);assert.equal(d.frames[3].columns[1].lines[1],'');d.frames[3].columns[1].lines.pop();assert.throws(()=>validatePackage(d))});
 test('initial black; only GO changes index; black and restore preserve index',()=>{let s=initialPlayback();assert.equal(viewFor(demo,s).kind,'black');s=playback(s,{type:'GO',index:2},9);assert.equal(viewFor(demo,s).kind,'solo');s=playback(s,{type:'BLACK'},9);assert.equal(s.index,2);assert.equal(viewFor(demo,s).kind,'black');s=playback(s,{type:'RESTORE'},9);assert.equal(viewFor(demo,s).kind,'solo');assert.equal(playback(s,{type:'GO',index:99},9),s)});
@@ -18,3 +18,5 @@ test('HOLD rebases cue and blackouts atomically without exposing captions',()=>{
  assert.equal(playback(held,{type:'HOLD'},9),held);
  assert.equal(playback(held,{type:'GO'},9).index,1);
 });
+
+test('opening is independent of cue indices, supports blackout and restore, and never leaks into HOLD',()=>{let s=openingPlayback();assert.equal(s.index,-1);assert.equal(viewFor(demo,s).kind,'opening');s=playback(s,{type:'BLACK'},9);assert.equal(viewFor(demo,s).kind,'black');s=playback(s,{type:'RESTORE'},9);assert.equal(viewFor(demo,s).kind,'opening');s=playback(s,{type:'GO'},9);assert.equal(s.index,0);assert.equal(viewFor(demo,s).kind,'place');s=playback(s,{type:'OPENING'},9);assert.equal(viewFor(demo,s).kind,'opening');s=playback(s,{type:'HOLD',index:-1},9);assert.equal(viewFor(demo,s).kind,'black');assert.equal(demo.frames.length,9)});

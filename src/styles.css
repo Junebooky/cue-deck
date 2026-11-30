@@ -210,3 +210,5 @@
 .console .arrow-output-hint[data-kind="end"]{color:#929ba9}
 
 .cue-insert-add{color:#b6d1ff;border-color:#48648f;background:#26364f}.cue-insert-add:hover:not(:disabled){background:#354e74}.inserted-cue{border-left-color:#7296d1;background:#222a38}.inserted-cue .block-kind{color:#b6d1ff}.inserted-lyrics{display:grid;gap:12px}.inserted-lyrics>div{min-width:0}.inserted-lyrics small{display:block;color:#a4b2c8;font-size:.7em;font-weight:500}.inserted-cue.cue-group-extra{display:block}.inserted-cue .block-meta{flex-wrap:wrap}
+
+.caption[data-kind="opening"]{position:relative;background:#000}.caption[data-kind="opening"] .caption-grid{display:none}.opening-image{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;user-select:none}
