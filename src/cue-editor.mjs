@@ -2,6 +2,7 @@ import {validatePackage} from './model.mjs';
 import {buildCueGroups} from './cue-groups.mjs';
 import {readPerformance} from './performance-data.mjs';
 import {validWidths} from './caption-widths.mjs';
+import {applyDramaEdit,readDramaEdits} from './drama-edits.mjs';
 import {readHistory,restoreShowChange} from './show-history.mjs';
 import {buildNumbers,validateNumberTitles} from './number-search.mjs';
 
@@ -21,7 +22,8 @@ export function editableCueAnchors(deck,frameId){
  const own=groups.ranges.get(index)??[frame.blockId];
  if(frame.operatorInserted)return {own,anchors:[{id:source.id,text:source.text,actor:source.actor,kind:source.kind}],positions};
  const occupied=new Set([...groups.ranges].filter(([i,ids])=>!deck.frames[i].operatorInserted&&i!==index&&!(deck.frames[i].kind==='black'&&ids.length===1&&own.includes(ids[0]))).flatMap(([,ids])=>ids));
- const allowed=b=>b.sceneId===source.sceneId&&(b.number??'')===(source.number??'')&&(!occupied.has(b.id)||(frame.kind==='black'&&own.includes(b.id)))&&
+ const removed=new Set(readDramaEdits(deck).removed);
+ const allowed=b=>!removed.has(b.id)&&b.sceneId===source.sceneId&&(b.number??'')===(source.number??'')&&(!occupied.has(b.id)||(frame.kind==='black'&&own.includes(b.id)))&&
    (frame.kind==='black'||(frame.kind==='place'?b.kind==='place':b.kind==='lyric'));
  return {own,anchors:deck.blocks.filter(allowed).map(b=>({id:b.id,text:b.text,actor:b.actor,kind:b.kind})),positions};
 }
@@ -69,11 +71,13 @@ export function editCueRevision(deck,patch){
 
 export function freeCueAnchors(deck){
  const occupied=new Set([...buildCueGroups(deck).ranges].filter(([i])=>!deck.frames[i].operatorInserted).flatMap(([,ids])=>ids));
- return deck.blocks.filter(b=>!occupied.has(b.id));
+ const removed=new Set(readDramaEdits(deck).removed);
+ return deck.blocks.filter(b=>!occupied.has(b.id)&&!removed.has(b.id));
 }
 export function applyShowEdit(deck,patch){
  assertEditBase(deck,patch);
  if(patch.action==='undo'||patch.action==='redo')return restoreShowChange(deck,patch.action);
+ if(['add-drama','delete-drama'].includes(patch.action))return validatePackage({...applyDramaEdit(deck,patch),operatorEditCount:editCount(deck)+1});
  if(patch.action==='rename-number'){
   const number=buildNumbers(deck).find(n=>n.key===patch.key);if(!number)throw Error('넘버를 찾을 수 없습니다.');
   const title=typeof patch.title==='string'?patch.title.trim():'';
@@ -135,6 +139,8 @@ export function applyShowEdit(deck,patch){
 }
 export function showEditLabel(deck,patch){
  const n=deck.frames.findIndex(f=>f.id===patch.frameId),cue=n<0?'': 'CUE '+String(n+1).padStart(3,'0')+' · ';
+ if(patch.action==='add-drama')return '드라마 추가 · '+patch.actor+' '+patch.text.slice(0,60);
+ if(patch.action==='delete-drama')return '드라마 삭제 · '+(deck.blocks.find(b=>b.id===patch.blockId)?.text??deck.dramaEdits?.added.find(b=>b.id===patch.blockId)?.text??'').slice(0,60);
  if(patch.action==='delete-cue')return cue+'큐 삭제';
  if(patch.action==='add-cue'){
   if(patch.kind==='black'&&patch.afterFrameId){
