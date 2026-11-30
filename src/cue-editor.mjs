@@ -1,6 +1,7 @@
 import {validatePackage} from './model.mjs';
 import {buildCueGroups} from './cue-groups.mjs';
 import {readPerformance} from './performance-data.mjs';
+import {validWidths} from './caption-widths.mjs';
 import {readHistory,restoreShowChange} from './show-history.mjs';
 import {buildNumbers,validateNumberTitles} from './number-search.mjs';
 
@@ -18,7 +19,8 @@ export function editableCueAnchors(deck,frameId){
  const frame=deck.frames[index],groups=buildCueGroups(deck),positions=new Map(deck.blocks.map((b,i)=>[b.id,i]));
  const source=deck.blocks[positions.get(frame.blockId)];
  const own=groups.ranges.get(index)??[frame.blockId];
- const occupied=new Set([...groups.ranges].filter(([i,ids])=>i!==index&&!(deck.frames[i].kind==='black'&&ids.length===1&&own.includes(ids[0]))).flatMap(([,ids])=>ids));
+ if(frame.operatorInserted)return {own,anchors:[{id:source.id,text:source.text,actor:source.actor,kind:source.kind}],positions};
+ const occupied=new Set([...groups.ranges].filter(([i,ids])=>!deck.frames[i].operatorInserted&&i!==index&&!(deck.frames[i].kind==='black'&&ids.length===1&&own.includes(ids[0]))).flatMap(([,ids])=>ids));
  const allowed=b=>b.sceneId===source.sceneId&&(b.number??'')===(source.number??'')&&(!occupied.has(b.id)||(frame.kind==='black'&&own.includes(b.id)))&&
    (frame.kind==='black'||(frame.kind==='place'?b.kind==='place':b.kind==='lyric'));
  return {own,anchors:deck.blocks.filter(allowed).map(b=>({id:b.id,text:b.text,actor:b.actor,kind:b.kind})),positions};
@@ -36,7 +38,7 @@ export function editCueRevision(deck,patch){
  const trigger=patch.trigger;
  if(typeof trigger!=='string'||!trigger.trim()||trigger.length>4000)throw Error('GO TRIGGER를 입력하세요.');
  let columns=[],kind=original.kind;
- if(kind!=='black'){
+ if(kind!=='black'||original.operatorInserted){
   if(!Array.isArray(patch.columns)||patch.columns.length>3)throw Error('가사 열 수를 확인하세요.');
   columns=patch.columns.map(c=>{
    if(typeof c?.actor!=='string'||c.actor.length>100||!Array.isArray(c.lines)||c.lines.length<1||c.lines.length>6||c.lines.some(l=>typeof l!=='string'||l.length>1000))throw Error('가사 열은 최대 6줄입니다.');
@@ -59,14 +61,14 @@ export function editCueRevision(deck,patch){
  const edited={...original,kind,columns,trigger,blockId:ids[0],sourceBlockIds:[...ids],operatorEdited:true};
  const next=structuredClone(deck);
  next.frames[index]=edited;
- next.frames.sort((a,b)=>positions.get(a.blockId)-positions.get(b.blockId));
+ if(!original.operatorInserted)next.frames.sort((a,b)=>positions.get(a.blockId)-positions.get(b.blockId));
  // Validate every existing group; a relocation cannot overlap another cue.
  next.operatorEditCount=editCount(deck)+1;
  return validatePackage(next);
 }
 
 export function freeCueAnchors(deck){
- const occupied=new Set([...buildCueGroups(deck).ranges.values()].flat());
+ const occupied=new Set([...buildCueGroups(deck).ranges].filter(([i])=>!deck.frames[i].operatorInserted).flatMap(([,ids])=>ids));
  return deck.blocks.filter(b=>!occupied.has(b.id));
 }
 export function applyShowEdit(deck,patch){
@@ -87,15 +89,37 @@ export function applyShowEdit(deck,patch){
   if(typeof patch.frameId!=='string'||!/^operator-[a-zA-Z0-9-]{8,100}$/.test(patch.frameId)||deck.frames.some(f=>f.id===patch.frameId))throw Error('새 큐 ID를 다시 확인하세요.');
   if(typeof patch.trigger!=='string'||!patch.trigger.trim()||patch.trigger.length>4000)throw Error('GO TRIGGER를 입력하세요.');
   if(patch.afterFrameId!==undefined){
-   if(patch.kind!=='black')throw Error('기존 큐 다음에는 BLACK 화면만 추가할 수 있습니다.');
+   if(!['solo','overlap','black'].includes(patch.kind))throw Error('추가 큐 유형 오류');
    const afterIndex=deck.frames.findIndex(f=>f.id===patch.afterFrameId);
    if(afterIndex<0)throw Error('기준 큐를 찾을 수 없습니다.');
    const afterIds=buildCueGroups(deck).ranges.get(afterIndex)??[deck.frames[afterIndex].blockId];
    const anchorId=afterIds.at(-1);
-   const frame={id:patch.frameId,kind:'black',blockId:anchorId,sourceBlockIds:[anchorId],trigger:patch.trigger.trim(),columns:[],operatorEdited:true};
+   let columns=[],kind=patch.kind;
+   if(kind!=='black'){
+    if(!Array.isArray(patch.columns)||patch.columns.length<1||patch.columns.length>2||patch.columns.some(c=>typeof c?.actor!=='string'||c.actor.length>100||!Array.isArray(c.lines)||c.lines.length<1||c.lines.length>6||c.lines.some(l=>typeof l!=='string'||l.length>1000)))throw Error('가사 열은 최대 6줄입니다.');
+    columns=patch.columns.filter(c=>c.lines.some(l=>l.trim())).map(c=>({actor:c.actor,lines:[...c.lines]}));
+    if(!columns.length)throw Error('가사를 입력하세요.');
+    kind=columns.length===1?'solo':'overlap';
+    if(kind==='solo')columns[0].lines=columns[0].lines.filter(l=>l.trim());
+    else if(columns.some(c=>!c.actor.trim()))throw Error('동시 가창 배우 이름을 입력하세요.');
+    const rows=Math.max(...columns.map(c=>c.lines.length));
+    columns=columns.map(c=>({...c,lines:[...c.lines,...Array(rows-c.lines.length).fill('')]}));
+   }
+   const frame={id:patch.frameId,kind,blockId:anchorId,sourceBlockIds:[anchorId],trigger:patch.trigger.trim(),columns,operatorEdited:true,operatorInserted:true};
    const frames=[...deck.frames];
+   // Older inserted BLACKs at this same boundary must follow the new card
+   // visually too. Promote only known operator BLACKs, not source owners.
+   for(let i=afterIndex+1;i<frames.length&&frames[i].blockId===anchorId;i++){
+    const old=frames[i];
+    if(old.kind==='black'&&old.operatorEdited&&old.sourceBlockIds?.length===1&&/^operator-[a-zA-Z0-9-]{8,100}$/.test(old.id))frames[i]={...old,operatorInserted:true};
+   }
    frames.splice(afterIndex+1,0,frame);
-   return validatePackage({...deck,frames,operatorEditCount:editCount(deck)+1});
+   let next={...deck,frames,operatorEditCount:editCount(deck)+1};
+   if(patch.ratios!=null){
+    if(kind!=='overlap'||!validWidths(patch.ratios,columns.length))throw Error('동시 가창 열 비율 오류');
+    if(next.performanceSettings)next={...next,performanceSettings:{...next.performanceSettings,captionWidths:{...next.performanceSettings.captionWidths,[frame.id]:[...patch.ratios]}}};
+   }
+   return validatePackage(next);
   }
   const source=freeCueAnchors(deck).find(b=>b.id===patch.blockId);
   if(!source)throw Error('비어 있는 대본 위치를 다시 선택하세요.');
@@ -104,7 +128,7 @@ export function applyShowEdit(deck,patch){
   if(!Array.isArray(columns)||columns.some(c=>typeof c?.actor!=='string'||c.actor.length>100||!Array.isArray(c.lines)||c.lines.some(l=>typeof l!=='string'||l.length>1000)))throw Error('가사 내용 오류');
   const frame={id:patch.frameId,kind,blockId:source.id,sourceBlockIds:[source.id],trigger:patch.trigger.trim(),columns,operatorEdited:true};
   const positions=new Map(deck.blocks.map((b,i)=>[b.id,i]));
-  return validatePackage({...deck,frames:[...deck.frames,frame].sort((a,b)=>positions.get(a.blockId)-positions.get(b.blockId)),operatorEditCount:editCount(deck)+1});
+  return validatePackage({...deck,frames:[...deck.frames,frame].sort((a,b)=>positions.get(a.blockId)-positions.get(b.blockId)||(Number(!!a.operatorInserted)-Number(!!b.operatorInserted))),operatorEditCount:editCount(deck)+1});
  }
  if(patch.action!==undefined&&patch.action!=='edit-cue')throw Error('지원하지 않는 대본 편집 명령');
  return editCueRevision(deck,patch);

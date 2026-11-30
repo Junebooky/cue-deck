@@ -88,3 +88,29 @@ test('insert BLACK cue right after an existing single or multi-card cue while pr
  const edited=applyShowEdit(next,{frameId:'operator-black-0001',expectedEditCount:1,sourceBlockIds:['second-line'],trigger:'수정된 간주 블랙',columns:[]});
  assert.equal(edited.frames[3].trigger,'수정된 간주 블랙');
 });
+
+test('insert solo and duet after any frame, preserve original and IDs, edit and delete anchor',()=>{
+ const d=structuredClone(demo);d.blocks.splice(4,0,{...d.blocks[3],id:'second-line',text:'두 번째 줄'});d.frames[2].sourceBlockIds=['b4','second-line'];
+ const insert=(deck,after,frameId,kind,columns)=>applyShowEdit(deck,{action:'add-cue',afterFrameId:after,frameId,kind,columns,trigger:'추가',expectedEditCount:editCount(deck)});
+ const solo=insert(d,'c3','operator-solo-1234','solo',[{actor:'A',lines:['추가 가사']}]);
+ const duet=insert(solo,'operator-solo-1234','operator-duet-1234','overlap',[{actor:'A',lines:['왼쪽','두 줄']},{actor:'B',lines:['오른쪽']}]);
+ assert.deepEqual(duet.frames.slice(2,6).map(f=>f.id),['c3','operator-solo-1234','operator-duet-1234','c4']);
+ assert.deepEqual(duet.frames[4].columns[1].lines,['오른쪽','']);assert.equal(duet.frames[4].blockId,'second-line');
+ assert.deepEqual(duet.blocks,d.blocks);
+ const edited=applyShowEdit(duet,{frameId:'operator-duet-1234',expectedEditCount:2,sourceBlockIds:['second-line'],trigger:'수정',columns:[{actor:'B',lines:['한 명만']}]});
+ assert.equal(edited.frames[4].kind,'solo');
+ const deleted=applyShowEdit(edited,{action:'delete-cue',frameId:'c3',expectedEditCount:3});
+ assert.deepEqual(deleted.frames.slice(2,4).map(f=>f.id),['operator-solo-1234','operator-duet-1234']);
+ const recorded=recordShowChange(d,duet,'추가');assert.deepEqual(readWorkingDeck(d,recorded),recorded);
+ const afterDrama=insert(d,'c2','operator-drama-1234','solo',[{actor:'A',lines:['드라마 뒤 가사']}]);assert.equal(afterDrama.frames[2].blockId,'b3');
+ assert.throws(()=>insert(d,'c3','operator-empty-1234','solo',[{actor:'A',lines:['']}]));
+});
+
+import {readerDeck,readerBlockId} from '../src/inserted-cues.mjs';
+import {buildReaderSteps} from '../src/reader-steps.mjs';
+test('projection preserves frame order even when insertion splits a legacy shared anchor',()=>{
+ const d=structuredClone(demo);d.frames.splice(3,0,{...d.frames[2],id:'legacy-second',columns:[{actor:'A',lines:['같은 원본의 다른 가사']}]});
+ const next=applyShowEdit(d,{action:'add-cue',afterFrameId:'c3',frameId:'operator-between-1234',kind:'solo',trigger:'삽입',columns:[{actor:'A',lines:['새 가사']}],expectedEditCount:0});
+ const display=readerDeck(next);assert.deepEqual(buildReaderSteps(display).steps.filter(s=>s.kind==='cue').map(s=>s.index),next.frames.map((_,i)=>i));
+ assert.equal(display.frames[3].blockId,readerBlockId(next.frames[3],next));assert.equal(display.frames[4].blockId,readerBlockId(next.frames[4],next));assert.deepEqual(next.blocks,d.blocks);
+});

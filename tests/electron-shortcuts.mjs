@@ -80,11 +80,14 @@ try{
  const second=await page.evaluate(()=>window.deckAPI.editCue('demo',{frameId:'c3',expectedEditCount:1,sourceBlockIds:['b4'],trigger:'새로운 하루를 열어',columns:[{actor:'배우 A',lines:['두 번째 수정','우리의 길을 찾아가']}]}));
  assert.equal(second.active,initial.active);assert.equal(second.versions.length,initial.versions.length);assert.equal(second.deck.revision,initial.deck.revision);
  assert.equal(second.deck.operatorEditCount,2);assert.deepEqual(second.deck.blocks,initial.deck.blocks);
+ const inserted=await page.evaluate(()=>window.deckAPI.editCue('demo',{action:'add-cue',afterFrameId:'c3',frameId:'operator-native-duet-1234',expectedEditCount:2,kind:'overlap',trigger:'추가 동시 가창',columns:[{actor:'A',lines:['왼쪽']},{actor:'B',lines:['오른쪽']}],ratios:[60,40]}));
+ assert.equal(inserted.deck.frames[3].id,'operator-native-duet-1234');assert.equal(inserted.deck.frames.length,10);assert.deepEqual(inserted.deck.blocks,initial.deck.blocks);assert.deepEqual(inserted.captionWidths['operator-native-duet-1234'],[60,40]);
  await app.close();
  app=await electron.launch({args:['.', '--user-data-dir='+profile,...(process.platform==='linux'?['--no-sandbox']:[])],env:{...process.env,XDG_CONFIG_HOME:profile},timeout:60000});
  const reopened=await app.firstWindow();await reopened.getByRole('button',{name:'대본 관리'}).waitFor({state:'visible'});
  const saved=await reopened.evaluate(()=>window.deckAPI.state());
  assert.equal(saved.active,initial.active);assert.equal(saved.versions.length,initial.versions.length);
- assert.equal(saved.deck.operatorEditCount,2);assert.equal(saved.deck.frames[2].columns[0].lines[0],'두 번째 수정');
+ assert.equal(saved.deck.operatorEditCount,3);assert.equal(saved.deck.frames[2].columns[0].lines[0],'두 번째 수정');assert.equal(saved.deck.frames[3].id,'operator-native-duet-1234');assert.deepEqual(saved.captionWidths['operator-native-duet-1234'],[60,40]);
+ await reopened.locator('[data-inserted-cue="operator-native-duet-1234"] .block-text').click();await reopened.waitForFunction(()=>document.querySelector('.program-frame')?.dataset.kind==='overlap');
  console.log('Electron native input smoke test: B, Ctrl+B, E, Ctrl+E, editable guard passed');
 }finally{await app?.close();await rm(profile,{recursive:true,force:true})}

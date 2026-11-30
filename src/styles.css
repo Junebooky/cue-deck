@@ -208,3 +208,5 @@
 .console .arrow-output-hint[data-kind="black"] strong{font-size:15px;font-weight:800;color:#ffe1a8}
 .console .arrow-output-hint[data-kind="place"]{color:#a8dfbd}
 .console .arrow-output-hint[data-kind="end"]{color:#929ba9}
+
+.cue-insert-add{color:#b6d1ff;border-color:#48648f;background:#26364f}.cue-insert-add:hover:not(:disabled){background:#354e74}.inserted-cue{border-left-color:#7296d1;background:#222a38}.inserted-cue .block-kind{color:#b6d1ff}.inserted-lyrics{display:grid;gap:12px}.inserted-lyrics>div{min-width:0}.inserted-lyrics small{display:block;color:#a4b2c8;font-size:.7em;font-weight:500}.inserted-cue.cue-group-extra{display:block}.inserted-cue .block-meta{flex-wrap:wrap}
