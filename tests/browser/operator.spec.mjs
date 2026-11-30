@@ -559,5 +559,20 @@ test('global size can be reduced to 30 percent and persists',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.locator('#block-b4 .block-text').click();const program=page.locator('.program-frame');const before=await program.locator('.caption-grid').evaluate(b=>parseFloat(getComputedStyle(b).fontSize));await page.getByRole('button',{name:'자막 스타일 100%'}).click();await page.getByRole('slider',{name:'관객 자막 크기'}).fill('30');await page.getByRole('button',{name:'스타일 적용'}).click();await expect(program).toHaveAttribute('data-scale','30');await expect.poll(()=>program.locator('.caption-grid').evaluate(b=>parseFloat(getComputedStyle(b).fontSize))).toBeLessThan(before*.45);await page.reload();await expect(page.getByRole('button',{name:'자막 스타일 30%'})).toBeVisible();
 });
 test('audience decodes bundled opening image and replaces it with black',async({page})=>{
- await page.addInitScript(()=>{let receive;window.deckAPI={outputState:async()=>({sequence:1,view:{kind:'opening',columns:[]},captionScale:30}),onOutput:fn=>{receive=fn;return ()=>{}},ack:seq=>{window.lastAck=seq}};window.blackout=()=>receive({sequence:2,view:{kind:'black',columns:[]},captionScale:30});});await page.goto('/?mode=audience');const root=page.locator('.audience-caption');await expect(root).toHaveAttribute('data-kind','opening');await expect.poll(()=>root.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);await expect.poll(()=>page.evaluate(()=>window.lastAck)).toBe(1);await page.evaluate(()=>window.blackout());await expect(root).toHaveAttribute('data-kind','black');await expect(root.locator('img')).toHaveCount(0);
+ await page.addInitScript(()=>{let receive;window.deckAPI={outputState:async()=>({sequence:1,view:{kind:'opening',columns:[]},captionScale:30}),onOutput:fn=>{receive=fn;return ()=>{}},ack:seq=>{window.lastAck=seq}};window.blackout=()=>receive({sequence:2,view:{kind:'black',columns:[]},captionScale:30});});await page.goto('/?mode=audience');const root=page.locator('.audience-caption');await expect(root).toHaveAttribute('data-kind','opening');await expect.poll(()=>root.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);await expect(root.locator('img')).toHaveAttribute('src',/transparent\.webp$/);await expect(root.locator('img')).toHaveAttribute('data-y-offset','-35');await expect.poll(()=>page.evaluate(()=>window.lastAck)).toBe(1);await page.evaluate(()=>window.blackout());await expect(root).toHaveAttribute('data-kind','black');await expect(root.locator('img')).toHaveCount(0);
+});
+test('opening transparent logo starts at top (-35%), adjusts vertically and persists',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ const program=page.locator('.program-frame');const logo=program.locator('.opening-image');
+ await expect(program).toHaveAttribute('data-kind','opening');await expect(program).toHaveCSS('background-color','rgb(0, 0, 0)');
+ await expect(logo).toHaveAttribute('src',/transparent\.webp$/);await expect(logo).toHaveAttribute('data-y-offset','-35');
+ await page.getByRole('button',{name:/오프닝 로고 위치 · -35% · 조절/}).click();
+ const modal=page.getByRole('dialog');const slider=modal.getByRole('slider',{name:'오프닝 로고 위치'});
+ await expect(slider).toHaveValue('-35');await expect(modal.locator('.opening-image')).toHaveAttribute('data-y-offset','-35');
+ await slider.fill('15');await expect(modal.locator('.opening-image')).toHaveAttribute('data-y-offset','15');
+ await page.getByRole('button',{name:'스타일 적용'}).click();
+ await expect(logo).toHaveAttribute('data-y-offset','15');await expect(page.getByRole('button',{name:/오프닝 로고 위치 · \+15% · 조절/})).toBeVisible();
+ await page.reload();await expect(logo).toHaveAttribute('data-y-offset','15');
+ await page.getByRole('button',{name:/오프닝 로고 위치 · \+15% · 조절/}).click();await page.getByRole('button',{name:'최상단',exact:true}).click();await page.getByRole('button',{name:'스타일 적용'}).click();
+ await expect(logo).toHaveAttribute('data-y-offset','-35');
 });
