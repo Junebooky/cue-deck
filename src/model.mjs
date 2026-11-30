@@ -1,3 +1,4 @@
+import {dialogueEdits} from './dialogue-edits.mjs';
 import {validateCueGroups} from './cue-groups.mjs';
 // One validated package is the unit of revision. IDs are not display numbers.
 export function validatePackage(p) {
@@ -37,6 +38,7 @@ export function validatePackage(p) {
     if(!f.operatorInserted&&['solo','overlap'].includes(f.kind)&&p.blocks[i].kind!=='lyric')fail('가사 큐 원본 불일치');
   }
   validateCueGroups(p);
+  dialogueEdits(p);
   return structuredClone(p);
 }
 export const initialPlayback=()=>({index:-1,blackout:true,sequence:0});

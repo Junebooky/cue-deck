@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {demo} from '../src/demo.mjs';
+import {applyShowEdit,editCount,readWorkingDeck,freeCueAnchors} from '../src/cue-editor.mjs';
+import {recordShowChange} from '../src/show-history.mjs';
+import {dialogueReader} from '../src/dialogue-edits.mjs';
+import {readerDeck} from '../src/inserted-cues.mjs';
+import {buildReaderSteps,directReadingTarget,readerOutputHint} from '../src/reader-steps.mjs';
+import {validatePackage} from '../src/model.mjs';
+const id='operator-dialogue-test-0001';
+const edit=(deck,patch)=>recordShowChange(deck,applyShowEdit(deck,{...patch,expectedEditCount:editCount(deck)}),patch.action);
+const add=deck=>edit(deck,{action:'add-dialogue',afterBlockId:'b3',blockId:id,actor:'배우',text:'새 대사'});
+test('add drama after chosen card, no new audience cue, persists and reads BLACK',()=>{
+ const next=add(demo),reader=dialogueReader(readerDeck(next));
+ assert.deepEqual(next.blocks,demo.blocks);
+ assert.deepEqual(next.frames,demo.frames);
+ assert.equal(reader.blocks[reader.blocks.findIndex(b=>b.id==='b3')+1].id,id);
+ const target=directReadingTarget(buildReaderSteps(reader),id);
+ assert.equal(target.kind,'hold');
+ assert.equal(readerOutputHint(reader,target).kind,'black');
+ assert.deepEqual(readWorkingDeck(demo,JSON.parse(JSON.stringify(next))).dialogueEdits,next.dialogueEdits);
+});
+test('delete original drama and its anchored BLACK, undo/redo restore order',()=>{
+ const next=edit(add(demo),{action:'delete-dialogue',blockId:'b3'});
+ assert.deepEqual(next.blocks,demo.blocks);
+ assert.equal(next.frames.some(f=>f.id==='c2'),false);
+ assert.equal(dialogueReader(readerDeck(next)).blocks.some(b=>b.id==='b3'),false);
+ assert.equal(freeCueAnchors(next).some(b=>b.id==='b3'),false);
+ assert.equal(dialogueReader(readerDeck(next)).blocks.some(b=>b.id===id),true);
+ const undo=applyShowEdit(next,{action:'undo',expectedEditCount:editCount(next)});
+ assert.equal(undo.frames.some(f=>f.id==='c2'),true);
+ const redo=applyShowEdit(undo,{action:'redo',expectedEditCount:editCount(undo)});
+ assert.deepEqual(redo.dialogueEdits,next.dialogueEdits);
+ assert.deepEqual(redo.frames,next.frames);
+});
+test('delete an added drama and restore via undo',()=>{
+ const next=edit(add(demo),{action:'delete-dialogue',blockId:id});
+ assert.equal(dialogueReader(next).blocks.some(b=>b.id===id),false);
+ const undo=applyShowEdit(next,{action:'undo',expectedEditCount:editCount(next)});
+ assert.equal(dialogueReader(undo).blocks.some(b=>b.id===id),true);
+ assert.throws(()=>applyShowEdit(demo,{action:'delete-dialogue',blockId:'b4',expectedEditCount:0}));
+ assert.throws(()=>validatePackage({...demo,dialogueEdits:{added:[],hidden:['b3']}}));
+});
