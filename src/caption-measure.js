@@ -1,7 +1,7 @@
 import {presentCaption} from './caption-presentation.mjs';
 import {captionFamily} from './caption-fonts.mjs';
 import {captionTarget,MIN_SCALE} from './caption-scale.mjs';
-import {styleForRender,authoredLines} from './caption-style.mjs';
+import {styleForRender,authoredLines,CAPTION_SAFE_MARGIN} from './caption-style.mjs';
 import {autoWidths,equalWidths,readWidths} from './caption-widths.mjs';
 // Use the same canonical audience canvas for all previews, so AUTO ratios do not
 // drift with monitor pane size. Measure actual glyph advances with loaded fonts.
@@ -33,5 +33,5 @@ export function estimateSolo(view,style){
  const original=measure(target),floor=Math.min(target,captionTarget(1920,1080,1,style.scale)*.85);
  const shrink=style.policy==='prefer-two'&&source.length<=2&&original>2&&measure(floor)<=2;
  const lines=shrink?2:original;
- return {lines,shrink,risk:lines>=3||lines*target*style.lineHeight>1080*(.86-2*Math.abs(style.yOffset)/100)};
+ return {lines,shrink,risk:lines>=3||lines*target*style.lineHeight>1080*(1-2*CAPTION_SAFE_MARGIN)};
 }

@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import OperatorCaption from './OperatorCaption.jsx';
 import {CAPTION_FONTS} from './caption-fonts.mjs';
-import {PRESETS,effectiveStyle} from './caption-style.mjs';
+import {PRESETS,effectiveStyle,MIN_Y_OFFSET,MAX_Y_OFFSET} from './caption-style.mjs';
 import {estimateSolo} from './caption-measure.js';
 import {ensureStyledFont} from './local-fonts.js';
 import {cueWidths} from './caption-widths.mjs';
@@ -30,7 +30,7 @@ export default function CaptionStyleDialog({deck,settings,widths,initialIndex,re
  {view&&<div className="width-preview"><OperatorCaption view={view} variant="preview" scale={style.scale} font={style.font} typography={style} exact ratios={cueWidths(widths,view)}/></div>}
  {reviewMode?<><b>CUE {index==null?'—':num(index)} · {selected&&dirty?'보정 미리보기':original?'수동 보정':'전역값'}</b>{range('큐별 글자 크기','relative',85,100,1,v=>v+'%')}<button disabled={busy} onClick={()=>{setDraft(baseOverride(settings.style));setReset(true)}}>전역값 복원</button></>:<>
  <label>폰트 <select aria-label="관객 자막 폰트" value={style.font} onChange={e=>change('font',e.target.value)}>{CAPTION_FONTS.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
- {range('관객 자막 크기','scale',90,120,5,v=>v+'%')}<div className="style-presets">{[500,600,700].map((w,i)=><button key={w} aria-pressed={style.weight===w} disabled={busy} onClick={()=>change('weight',w)}>{['Medium','SemiBold','Bold'][i]} · {w}</button>)}</div>{range('수직 위치','yOffset',-15,15,1,v=>v+'%')}</>}
+ {range('관객 자막 크기','scale',90,120,5,v=>v+'%')}<div className="style-presets">{[500,600,700].map((w,i)=><button key={w} aria-pressed={style.weight===w} disabled={busy} onClick={()=>change('weight',w)}>{['Medium','SemiBold','Bold'][i]} · {w}</button>)}</div>{range('수직 위치','yOffset',MIN_Y_OFFSET,MAX_Y_OFFSET,1,v=>(v>0?'+':'')+v+'%')}<div className="style-presets">{[-40,-30,-15,0].map(y=><button key={y} disabled={busy} aria-pressed={style.yOffset===y} onClick={()=>change('yOffset',y)}>{y===0?'중앙':y+'%'}</button>)}</div><small className="muted">음수는 위로 · 양수는 아래로 · 자막 크기 유지, 화면 가장자리에서만 위치 자동 보정</small></>}
  {range('줄 간격','lineHeight',1.2,1.9,.05,v=>v.toFixed(2))}{range('자간','tracking',-.025,.075,.005,v=>v.toFixed(3)+'em')}
  <label>장문 정책 <select aria-label="장문 정책" value={style.policy} onChange={e=>change('policy',e.target.value)}><option value="prefer-two">2줄 우선</option><option value="readable">가독성 우선</option></select></label>
  {fontError&&<p role="alert">{fontError}</p>}{error&&<p role="alert">{error}</p>}
