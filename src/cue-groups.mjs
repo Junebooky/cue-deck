@@ -9,6 +9,8 @@ export function validateCueGroups(deck){
   const ids=explicit?frame.sourceBlockIds:[frame.blockId];
   if(!Array.isArray(ids)||!ids.length||ids[0]!==frame.blockId||new Set(ids).size!==ids.length)throw new Error('큐 그룹 시작 위치 오류: '+frame.id);
   const start=positions.get(frame.blockId);
+  // Inserted frames are positioned after the source boundary, not owners of it.
+  if(frame.operatorInserted){if(start<previousEnd||start<previousStart)throw Error('추가 큐 위치 오류: '+frame.id);previousStart=start;previousEnd=Math.max(previousEnd,start);continue}
   if(!explicit){
    if(owners.has(frame.blockId)&&!(frame.kind==='black'&&ids.length===1&&start>=previousStart))throw new Error('큐 그룹 중복: '+frame.id);
    previousStart=start;previousEnd=Math.max(previousEnd,start);continue;
@@ -63,7 +65,7 @@ function matchesFrame(frame,blocks){
 export function exactLegacyRange(deck,index,positions=new Map(deck.blocks.map((b,i)=>[b.id,i]))){
  const frame=deck.frames[index],start=positions.get(frame.blockId),anchor=deck.blocks[start];
  if(!anchor||!['solo','overlap'].includes(frame.kind))return anchor?[anchor.id]:null;
- const nextFrame=deck.frames.slice(index+1).find(f=>!(f.kind==='black'&&f.operatorEdited));
+ const nextFrame=deck.frames.slice(index+1).find(f=>!f.operatorInserted&&!(f.kind==='black'&&f.operatorEdited));
  const end=nextFrame?positions.get(nextFrame.blockId):deck.blocks.length;
  if(end===undefined||end<=start)return null;
  const candidates=[],range=[];
@@ -78,7 +80,7 @@ export function exactLegacyRange(deck,index,positions=new Map(deck.blocks.map((b
 export function buildCueGroups(deck){
  const at=new Map(),covered=new Set(),legacy=deck.frames.filter(f=>!Array.isArray(f.sourceBlockIds)).length;
  const positions=new Map(deck.blocks.map((b,i)=>[b.id,i]));
- const explicitOwners=new Set(deck.frames.flatMap(f=>f.kind==='black'&&f.sourceBlockIds?.length===1?[]:(f.sourceBlockIds||[])));
+ const explicitOwners=new Set(deck.frames.flatMap(f=>f.operatorInserted||f.kind==='black'&&f.sourceBlockIds?.length===1?[]:(f.sourceBlockIds||[])));
  let inferred=0,unresolved=0;
  const ranges=new Map();
  deck.frames.forEach((f,i)=>{

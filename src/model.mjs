@@ -21,6 +21,7 @@ export function validatePackage(p) {
     const i=p.blocks.findIndex(b=>b.id===f.blockId);
     if(!blocks.has(f.blockId)||i<last||!['solo','overlap','place','black'].includes(f.kind)||!str(f.trigger))fail('큐 연결 또는 순서 오류: '+f.id);
     last=i;
+    if(f.operatorInserted!==undefined&&(f.operatorInserted!==true||f.operatorEdited!==true||!/^operator-[a-zA-Z0-9-]{8,100}$/.test(f.id)||!['solo','overlap','black'].includes(f.kind)||!Array.isArray(f.sourceBlockIds)||f.sourceBlockIds.length!==1||f.sourceBlockIds[0]!==f.blockId||blocks.has('operator-view:'+f.id)))fail('추가 큐 위치 오류: '+f.id);
     if(!Array.isArray(f.columns))fail('columns 필요');
     const n=f.columns.length;
     if(f.kind==='black'?n!==0:f.kind==='overlap'?n<2||n>3:n!==1)fail('열 개수 오류: '+f.id);
@@ -33,7 +34,7 @@ export function validatePackage(p) {
     if(f.kind!=='black'&&!f.columns.some(c=>c.lines.some(str)))fail('모든 열이 비어 있음: '+f.id);
     if(f.kind==='overlap'&&f.columns.some(c=>!str(c.actor)))fail('동시 가창 화자 필요');
     if(f.kind==='place'&&p.blocks[i].kind!=='place')fail('장소 큐 원본 불일치');
-    if(['solo','overlap'].includes(f.kind)&&p.blocks[i].kind!=='lyric')fail('가사 큐 원본 불일치');
+    if(!f.operatorInserted&&['solo','overlap'].includes(f.kind)&&p.blocks[i].kind!=='lyric')fail('가사 큐 원본 불일치');
   }
   validateCueGroups(p);
   return structuredClone(p);
