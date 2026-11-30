@@ -11,7 +11,7 @@ export function readHistory(deck){
   if(!e||!['change','undo','redo'].includes(e.type)||typeof e.at!=='string'||!Number.isFinite(Date.parse(e.at))||typeof e.label!=='string')throw Error('수정 이력 항목 오류');
   if(e.type==='change'){
    if(!Array.isArray(e.frames)||e.frames.some(d=>!d||typeof d.id!=='string'||(d.before!==null&&d.before?.id!==d.id)||(d.after!==null&&d.after?.id!==d.id))||new Set(e.frames.map(d=>d.id)).size!==e.frames.length)throw Error('큐 수정 이력 오류');
-   for(const k of ['performance','titles','order'])if(e[k]!==undefined&&(!e[k]||!own(e[k],'before')||!own(e[k],'after')))throw Error('수정 이력 값 오류');
+   for(const k of ['performance','titles','order','dialogue'])if(e[k]!==undefined&&(!e[k]||!own(e[k],'before')||!own(e[k],'after')))throw Error('수정 이력 값 오류');
    changes.add(i);
   }else if(!changes.has(e.target))throw Error('복원 이력 연결 오류');
  });
@@ -28,8 +28,8 @@ export function recordShowChange(before,after,label,at=new Date().toISOString())
  const h=structuredClone(readHistory(before));const b=new Map(before.frames.map(f=>[f.id,f])),a=new Map(after.frames.map(f=>[f.id,f]));
  const frames=[...new Set([...b.keys(),...a.keys()])].flatMap(id=>same(b.get(id),a.get(id))?[]:[{id,before:b.get(id)??null,after:a.get(id)??null}]);
  const e={type:'change',at,label,frames};
- for(const [k,old,value] of [['performance',before.performanceSettings??null,after.performanceSettings??null],['titles',before.numberTitles??null,after.numberTitles??null],['order',before.frames.map(f=>f.id),after.frames.map(f=>f.id)]])if(!same(old,value))e[k]={before:old,after:value};
- if(!frames.length&&!e.performance&&!e.titles&&!e.order)return before;
+ for(const [k,old,value] of [['performance',before.performanceSettings??null,after.performanceSettings??null],['titles',before.numberTitles??null,after.numberTitles??null],['dialogue',before.dialogueEdits??null,after.dialogueEdits??null],['order',before.frames.map(f=>f.id),after.frames.map(f=>f.id)]])if(!same(old,value))e[k]={before:old,after:value};
+ if(!frames.length&&!e.performance&&!e.titles&&!e.order&&!e.dialogue)return before;
  h.undo.push(h.entries.length);h.redo=[];h.entries.push(structuredClone(e));
  return finish(after,h,generation(before)+1);
 }
@@ -42,7 +42,7 @@ export function restoreShowChange(deck,direction,at=new Date().toISOString()){
  const order=e.order?.[side]??next.frames.map(f=>f.id);
  if(order.length!==map.size||new Set(order).size!==order.length||order.some(id=>!map.has(id)))throw Error('복원 큐 순서 오류');
  next.frames=order.map(id=>map.get(id));
- for(const [k,key] of [['performance','performanceSettings'],['titles','numberTitles']]){
+ for(const [k,key] of [['performance','performanceSettings'],['titles','numberTitles'],['dialogue','dialogueEdits']]){
   if(!e[k])continue;if(!same(next[key]??null,e[k][opposite]))throw Error('현재 설정이 수정 이력과 일치하지 않습니다.');
   if(e[k][side]===null)delete next[key];else next[key]=e[k][side];
  }

@@ -1,4 +1,5 @@
 // Keep the imported source immutable; these are working-copy reader edits.
+import {buildCueGroups} from './cue-groups.mjs';
 const idPattern=/^operator-dialogue-[a-zA-Z0-9-]{8,100}$/;
 const fail=()=>{throw Error('드라마 편집 정보 오류')};
 export function dialogueEdits(deck){
@@ -7,7 +8,7 @@ export function dialogueEdits(deck){
  if(!value||!Array.isArray(value.added)||!Array.isArray(value.hidden))fail();
  const blocks=new Map(deck.blocks.map(b=>[b.id,b]));
  for(const a of value.added){
-  if(!a||!idPattern.test(a.id)||blocks.has(a.id)||!blocks.has(a.afterId)||typeof a.actor!=='string'||a.actor.length>100||typeof a.text!=='string'||!a.text.trim()||a.text.length>4000)fail();
+  if(!a||typeof a.id!=='string'||!idPattern.test(a.id)||blocks.has(a.id)||!blocks.has(a.afterId)||typeof a.actor!=='string'||a.actor.length>100||typeof a.text!=='string'||!a.text.trim()||a.text.length>4000)fail();
   blocks.set(a.id,{kind:'dialogue'});
  }
  const hidden=new Set(value.hidden);
@@ -29,7 +30,8 @@ export function applyDialogueEdit(deck,patch){
  const current=dialogueEdits(deck),visible=dialogueReader(deck).blocks;
  if(patch.action==='add-dialogue'){
   const anchor=visible.find(b=>b.id===patch.afterBlockId);
-  if(!anchor||!idPattern.test(patch.blockId)||visible.some(b=>b.id===patch.blockId)||typeof patch.actor!=='string'||patch.actor.length>100||typeof patch.text!=='string'||!patch.text.trim()||patch.text.length>4000)fail();
+  if(!anchor||typeof patch.blockId!=='string'||!idPattern.test(patch.blockId)||visible.some(b=>b.id===patch.blockId)||typeof patch.actor!=='string'||patch.actor.length>100||typeof patch.text!=='string'||!patch.text.trim()||patch.text.length>4000)fail();
+  if([...buildCueGroups(deck).ranges.values()].some(ids=>ids.includes(anchor.id)&&ids.at(-1)!==anchor.id))throw Error('가사 그룹 마지막 카드 뒤에 드라마를 추가하세요.');
   return {...deck,dialogueEdits:{...current,added:[...current.added,{id:patch.blockId,afterId:anchor.id,actor:patch.actor.trim(),text:patch.text.trim()}]}};
  }
  if(patch.action==='delete-dialogue'){
