@@ -44,10 +44,10 @@ try{
  const count=await app.evaluate(({screen})=>screen.getAllDisplays().length);
  if(count===1){
   await page.getByRole('button',{name:'▶ 공연 시작'}).click();
-  await page.getByRole('button',{name:'공연 시작 · 검정 대기'}).click();
+  await page.getByRole('button',{name:'공연 시작 · 오프닝'}).click();
   await page.getByLabel('공연 집중 모드').waitFor({state:'visible'});
   await page.getByText('● 단일 화면 · PROGRAM',{exact:true}).waitFor({state:'visible'});
-  await captionCount(0);
+  await captionCount(0);await page.waitForFunction(()=>{const img=document.querySelector('.program-frame .opening-image');return img?.complete&&img.naturalWidth>0});
   assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().length),1);
   await page.locator('.transport .go').click();await captionCount(1);
   const live=await page.evaluate(()=>window.deckAPI.state());

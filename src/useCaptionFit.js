@@ -1,5 +1,5 @@
 import {useLayoutEffect,useState} from 'react';
-import {captionTarget,fitCaption,MIN_SCALE} from './caption-scale.mjs';
+import {captionTarget,fitCaption,AUTO_READABILITY_SCALE} from './caption-scale.mjs';
 import {measureLayout} from './caption-measure.js';
 import {gridWidths} from './caption-widths.mjs';
 import {ensureStyledFont} from './local-fonts.js';
@@ -20,7 +20,7 @@ export function useCaptionFit(rootRef,bodyRef,view,scale,monitor=false,font,manu
    const update=next=>setResult(old=>JSON.stringify(old)===JSON.stringify(next)?old:next);
    if(!n){delete body.dataset.nowrap;body.dataset.yOffset='0';body.dataset.positionClamped='false';update({reduced:false,tooSmall:false,overflow:false,wrapped:false,ratios,lines:0,positionClamped:false});return}
    const base=captionTarget(w,h,n,style.scale,monitor),target=base*style.relative/100;
-   const floor=n>1?Math.min(target,captionTarget(w,h,n,MIN_SCALE,monitor)):Math.min(target,base*.85);
+   const floor=n>1?Math.min(target,captionTarget(w,h,n,AUTO_READABILITY_SCALE,monitor)):Math.min(target,base*.85);
    const count=()=>[...body.querySelectorAll('.caption-cell')].reduce((sum,cell)=>{const lh=parseFloat(getComputedStyle(cell).lineHeight);return sum+Math.max(1,Math.round(cell.getBoundingClientRect().height/lh))},0);
    const measure=px=>{
     body.style.setProperty('--caption-size',px+'px');

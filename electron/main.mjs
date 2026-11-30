@@ -3,7 +3,7 @@ import {readFile,writeFile,mkdir,readdir,rename,stat,unlink} from 'node:fs/promi
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
-import {validatePackage,initialPlayback,playback,viewFor} from '../src/model.mjs';
+import {validatePackage,openingPlayback,playback,viewFor} from '../src/model.mjs';
 import {demo} from '../src/demo.mjs';
 import {applyShowEdit,showEditLabel,readWorkingDeck} from '../src/cue-editor.mjs';
 import {readHistory,recordShowChange} from '../src/show-history.mjs';
@@ -18,7 +18,7 @@ import {readSettings,effectiveStyle,editSettings} from '../src/caption-style.mjs
 import {assertVersionDelete} from '../src/version-delete.mjs';
 import {readPerformance,withPerformance} from '../src/performance-data.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
-let operator=null,audience=null,displayId=null,ready=false,ack=-1,deck=validatePackage(demo),state=initialPlayback(),versions=new Map([['demo',deck]]),active='demo';
+let operator=null,audience=null,displayId=null,ready=false,ack=-1,deck=validatePackage(demo),state=openingPlayback(),versions=new Map([['demo',deck]]),active='demo';
 let localOnly=false;
 const outputActive=()=>localOnly||!!audience;
 let ackTimer=null,startTimer=null,placementTimer=null,revision=0,changingDeck=false,outputError='',testing=false,started=false,ackDeadline=0;
@@ -84,7 +84,7 @@ function register(){
   requireOperator(e);assertWorking(active);if(outputActive()||changingDeck||scaleChanging||widthChanging)throw new Error('송출 창 또는 대본 변경 작업이 진행 중입니다');
   const operatorId=screen.getDisplayMatching(operator.getBounds()).id;
   const display=selectOutputDisplay(screen.getAllDisplays(),id,operatorId);
-  state=playback(state,{type:'RESET'},deck.frames.length);ready=false;ack=-1;displayId=id;started=false;testing=false;outputError='';
+  state=playback(state,{type:'OPENING'},deck.frames.length);ready=false;ack=-1;displayId=id;started=false;testing=false;outputError='';
   if(display.id===operatorId){localOnly=true;started=true;ready=true;notify();return snapshot()}
   const w=win({...display.bounds,show:false,frame:false,resizable:false,skipTaskbar:true,fullscreenable:true,hasShadow:false},'audience');audience=w;
   w.on('closed',()=>{if(audience===w)stopOutput('관객 창이 닫혔습니다. 다시 연결하세요.')});
@@ -109,7 +109,7 @@ function register(){
  ipcMain.handle('deck:stop',e=>{requireOperator(e);stopOutput();return snapshot()});
  ipcMain.handle('deck:caption-scale',async(e,value)=>{
   requireOperator(e);
-  if(!validScale(value))throw new Error('자막 크기는 90~120%, 5% 단위만 가능합니다.');
+  if(!validScale(value))throw new Error('자막 크기는 30~120%, 5% 단위만 가능합니다.');
   if(scaleChanging||widthChanging||changingDeck||(audience&&!ready))throw new Error('진행 중인 작업 또는 관객 화면 응답을 확인하세요.');
   if(value===settings().style.scale)return snapshot();
   scaleChanging=true;
@@ -141,7 +141,7 @@ function register(){
   try{const next=updateWidths(captionWidths,frame,value);await persistWorking(deck,settings(),next,'CUE '+String(index+1).padStart(3,'0')+' · 열 너비');notify();return snapshot()}finally{widthChanging=false}
  });
  ipcMain.handle('deck:test-output',(e,enabled)=>{requireOperator(e);if(!audience||!started||!ready)throw new Error('관객 화면 연결 확인 후 테스트하세요');testing=enabled===true;state=playback(state,{type:'BLACK'},deck.frames.length);sendOutput();notify();return snapshot()});
- ipcMain.handle('deck:command',(e,action)=>{requireOperator(e);if(!action||!['GO','PREV','BLACK','RESTORE','HOLD'].includes(action.type))throw new Error('지원하지 않는 명령');if(action.type!=='BLACK')assertWorking(active);if((changingDeck||widthChanging||scaleChanging)&&action.type!=='BLACK')throw Error('열 너비 저장 중입니다.');if(testing&&action.type!=='BLACK')throw new Error('화면 테스트를 종료한 후 송출하세요');if(action.type!=='BLACK'&&audience&&!ready)throw new Error('관객 화면 준비 확인 대기');if(action.type==='BLACK')testing=false;state=playback(state,action,deck.frames.length);sendOutput();notify();return snapshot()});
+ ipcMain.handle('deck:command',(e,action)=>{requireOperator(e);if(!action||!['GO','PREV','BLACK','RESTORE','HOLD','OPENING'].includes(action.type))throw new Error('지원하지 않는 명령');if(action.type!=='BLACK')assertWorking(active);if((changingDeck||widthChanging||scaleChanging)&&action.type!=='BLACK')throw Error('열 너비 저장 중입니다.');if(testing&&action.type!=='BLACK')throw new Error('화면 테스트를 종료한 후 송출하세요');if(action.type!=='BLACK'&&audience&&!ready)throw new Error('관객 화면 준비 확인 대기');if(action.type==='BLACK')testing=false;state=playback(state,action,deck.frames.length);sendOutput();notify();return snapshot()});
  ipcMain.handle('deck:import',async e=>{requireOperator(e);if(outputActive()||changingDeck)throw new Error('공연 종료 및 기존 작업 완료 후 대본을 불러오세요');changingDeck=true;try{const res=await dialog.showOpenDialog(operator,{properties:['openFile'],filters:[{name:'Cue Deck JSON',extensions:['json']}]});if(res.canceled)return snapshot();const file=res.filePaths[0];if((await stat(file)).size>20*1024*1024)throw new Error('20MB 초과');const raw=await readFile(file,'utf8');const parsed=validatePackage(JSON.parse(raw));readPerformance(parsed);readHistory(parsed);validateNumberTitles(parsed);if(outputActive())throw new Error('공연 중에는 대본 변경 불가');const id=createHash('sha256').update(raw).digest('hex');await writeFile(path.join(dataDir(),id+'.json'),raw,{flag:'wx'}).catch(err=>{if(err.code!=='EEXIST')throw err});if(!versions.has(id))versions.set(id,await readWorking(id,parsed));notify();return snapshot()}finally{changingDeck=false}});
  ipcMain.handle('deck:edit-cue',async(e,expected,patch)=>{
   requireOperator(e);if(outputActive()||changingDeck||scaleChanging||widthChanging||active!==expected)throw Error('공연 종료 후 현재 대본을 다시 확인하세요.');
@@ -156,7 +156,7 @@ function register(){
    // previous-state backup per item, neither appears in the version list.
    await persistWorking(candidate,candidate.performanceSettings.captionSettings,candidate.performanceSettings.captionWidths,showEditLabel(deck,patch),restoring);
    const index=currentId?deck.frames.findIndex(f=>f.id===currentId):-1;
-   state={...state,index,blackout:state.blackout||index<0,sequence:state.sequence+1};
+   state={...state,index,blackout:state.blackout||index<0&&!state.opening,sequence:state.sequence+1};
    notify();return snapshot();
   }finally{changingDeck=false}
  });
@@ -177,7 +177,7 @@ function register(){
   }finally{changingDeck=false}
  });
  ipcMain.handle('deck:compare',(e,id)=>{requireOperator(e);if(outputActive()||changingDeck||!versions.has(id))throw new Error('공연 종료 후 비교하세요');return {baseId:active,candidateId:id,...compareRevisions(deck,versions.get(id))}});
- ipcMain.handle('deck:activate',async(e,id,options)=>{requireOperator(e);if(outputActive()||changingDeck||widthChanging||scaleChanging||!versions.has(id))throw new Error('대본 변경 불가');assertWorking(id);assertActivation(active,deck,id,versions.get(id),options);changingDeck=true;try{const nextWidths=await loadWidths(id),nextStyle=await loadStyle(id);await persistActive(id);if(outputActive())throw new Error('공연 중에는 대본 변경 불가');active=id;deck=versions.get(id);captionWidths=nextWidths;widthLoadError='';captionSettings=nextStyle;styleLoadError='';state=playback(state,{type:'RESET'},deck.frames.length);notify();return snapshot()}finally{changingDeck=false}});
+ ipcMain.handle('deck:activate',async(e,id,options)=>{requireOperator(e);if(outputActive()||changingDeck||widthChanging||scaleChanging||!versions.has(id))throw new Error('대본 변경 불가');assertWorking(id);assertActivation(active,deck,id,versions.get(id),options);changingDeck=true;try{const nextWidths=await loadWidths(id),nextStyle=await loadStyle(id);await persistActive(id);if(outputActive())throw new Error('공연 중에는 대본 변경 불가');active=id;deck=versions.get(id);captionWidths=nextWidths;widthLoadError='';captionSettings=nextStyle;styleLoadError='';state=playback(state,{type:'OPENING'},deck.frames.length);notify();return snapshot()}finally{changingDeck=false}});
 }
 if(!app.requestSingleInstanceLock())app.quit();else app.whenReady().then(async()=>{await loadVersions();if(workingErrors.has(active)){outputError='편집 대본 읽기 실패';dialog.showErrorBox('Cue Deck · 편집 대본',workingErrors.get(active))}await loadScale();try{captionSettings=await loadStyle(active)}catch(e){styleLoadError=e.message;dialog.showErrorBox('Cue Deck · 자막 스타일',e.message)}try{captionWidths=await loadWidths(active)}catch(e){widthLoadError=e.message;dialog.showErrorBox('Cue Deck · 열 너비',e.message);captionWidths={}}register();operator=win({width:1440,height:900,minWidth:1000,minHeight:650,show:true,title:'Cue Deck'},'operator');loadWindow(operator,'operator').catch(err=>dialog.showErrorBox('Cue Deck',err.message));operator.on('closed',()=>{operator=null;stopOutput();app.quit()});app.on('second-instance',()=>operator?.focus());screen.on('display-removed',(_e,d)=>{if(d.id===displayId)stopOutput('선택한 디스플레이 연결이 해제되었습니다.');else notify()});screen.on('display-added',notify);screen.on('display-metrics-changed',(_e,d,metrics)=>{if(!localOnly&&d.id===displayId&&started&&metrics.some(m=>['bounds','rotation','scaleFactor'].includes(m))){if(!validPlacement(audience))stopOutput('송출 디스플레이 배치가 변경되었습니다.');else notify()}else notify()});});
 app.on('window-all-closed',()=>app.quit());
