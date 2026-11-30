@@ -186,7 +186,7 @@ function Operator(){
   // Entering unanchored drama/NAR is a manual BLACK, not a new audience cue.
   // Subsequent dialogue cards do not resend an already black frame.
   const before=latest.current;
-  const result=viewFor(before.deck,before.state).kind==='black'?before:await command('BLACK');
+  const result=before.state.opening?await command('HOLD',-1):viewFor(before.deck,before.state).kind==='black'?before:await command('BLACK');
   if(!result||result.active!==before.active||result.state.index!==before.state.index)return;
   setHoldCursor({active:result.active,index:result.state.index,key:target.key});
   setFocusSearch(false);setQuery('');setBrowseScene(null);queueJump(target.blockId,true)
