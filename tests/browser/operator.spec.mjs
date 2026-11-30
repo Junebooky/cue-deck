@@ -530,3 +530,24 @@ test('insert independent solo and duet cards, search, send and persist without n
  await history.getByRole('button',{name:'↷ 다시 실행'}).click();await expect(cards).toHaveCount(2);await history.getByRole('button',{name:'닫기'}).click();
  await cards.nth(1).getByRole('button',{name:'큐 005 수정'}).click();const editor=page.getByRole('dialog',{name:'자막 편집'});await editor.getByRole('textbox',{name:'가사 2'}).fill('');await editor.getByRole('button',{name:'저장',exact:true}).click();await expect(editor).toHaveCount(0);await cards.nth(1).locator('.block-text').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','solo');
 });
+
+test('global vertical position extends to ±40, preserves font size, clamps and persists',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.locator('#block-b4 .block-text').click();
+ const program=page.locator('.program-frame'),preview=page.locator('.preview-frame');await expect(program).toHaveAttribute('data-kind','solo');await expect(preview).toHaveAttribute('data-kind','overlap');
+ const measure=loc=>loc.evaluate(root=>{const body=root.querySelector('.caption-grid'),r=root.getBoundingClientRect(),b=body.getBoundingClientRect();return {font:parseFloat(getComputedStyle(body).fontSize),center:((b.top+b.bottom-r.top-r.bottom)/2)/root.clientHeight,top:b.top-r.top,bottom:r.bottom-b.bottom,height:root.clientHeight,offset:Number(body.dataset.yOffset)}});
+ const initial=await measure(program),initialDuet=await measure(preview);
+ await page.getByRole('button',{name:'자막 스타일 100%'}).click();const slider=page.getByRole('slider',{name:'수직 위치'});await expect(slider).toHaveAttribute('min','-40');await expect(slider).toHaveAttribute('max','40');await slider.fill('-40');
+ await expect.poll(async()=> (await measure(program)).offset).toBe(0);await page.getByRole('button',{name:'스타일 적용'}).click();
+ await expect.poll(async()=> (await measure(program)).offset).toBeLessThan(-15);const shifted=await measure(program),duet=await measure(preview);
+ expect(shifted.font).toBe(initial.font);expect(duet.font).toBe(initialDuet.font);expect(shifted.top).toBeGreaterThanOrEqual(shifted.height*.07-2);expect(duet.top).toBeGreaterThanOrEqual(duet.height*.07-2);
+ await expect(page.locator('.live-label')).toContainText('003 / 9');await page.reload();await page.getByRole('button',{name:'자막 스타일 100%'}).click();await expect(page.getByRole('slider',{name:'수직 위치'})).toHaveValue('-40');await page.getByRole('button',{name:'취소'}).click();
+ await page.locator('#block-b4 .block-text').click();await expect.poll(async()=> (await measure(program)).offset).toBeLessThan(-15);
+});
+test('audience renderer keeps text size while high offset respects safe margins for solo and duet',async({page})=>{
+ const {demo}=await import('../../src/demo.mjs');
+ await page.addInitScript(frames=>{let callback;const style={font:'pretendard',scale:100,weight:600,lineHeight:1.5,tracking:0,yOffset:0,policy:'prefer-two',relative:100};const make=(index,yOffset,sequence)=>({sequence,view:frames[index],captionScale:100,captionFont:'pretendard',typography:{...style,yOffset}});window.deckAPI={outputState:async()=>make(2,0,1),onOutput:fn=>{callback=fn;return ()=>{}},ack:()=>{}};window.shiftCaption=(index,offset,sequence)=>callback(make(index,offset,sequence));},demo.frames);
+ await page.goto('/?mode=audience');const root=page.locator('.audience-caption'),body=root.locator('.caption-grid');await expect(root).toHaveAttribute('data-kind','solo');await expect(body).toHaveAttribute('data-y-offset','0');await page.evaluate(()=>document.fonts.ready);
+ const read=()=>root.evaluate(r=>{const b=r.querySelector('.caption-grid'),rr=r.getBoundingClientRect(),bb=b.getBoundingClientRect();return {size:parseFloat(getComputedStyle(b).fontSize),offset:Number(b.dataset.yOffset),top:bb.top-rr.top,bottom:rr.bottom-bb.bottom,height:r.clientHeight}});
+ let initial=await read();await page.evaluate(()=>window.shiftCaption(2,-40,2));await expect.poll(async()=> (await read()).offset).toBeLessThan(-15);let high=await read();expect(high.size).toBe(initial.size);expect(high.top).toBeGreaterThanOrEqual(high.height*.07-2);
+ await page.evaluate(()=>window.shiftCaption(3,0,3));await expect(root).toHaveAttribute('data-kind','overlap');await expect(body).toHaveAttribute('data-y-offset','0');initial=await read();await page.evaluate(()=>window.shiftCaption(3,40,4));await expect.poll(async()=> (await read()).offset).toBeGreaterThan(15);high=await read();expect(high.size).toBe(initial.size);expect(high.bottom).toBeGreaterThanOrEqual(high.height*.07-2);
+});
