@@ -3,7 +3,12 @@
 .console .script.spotlight-enabled .script-scroll{padding-left:49px}
 .console .cue-spotlight-layer{position:absolute;z-index:4;overflow:hidden;pointer-events:none;user-select:none;contain:layout paint}
 .console .cue-spotlight-layer[hidden]{display:none!important}
-.spotlight-rail{position:absolute;left:20px;top:8px;bottom:8px;width:1px;background:linear-gradient(180deg,transparent,#9d80583d 8%,#9d80583d 92%,transparent)}
+.spotlight-rail{position:absolute;left:20px;top:8px;bottom:8px;width:1px;background:linear-gradient(180deg,transparent,#b49a655e 8%,#b49a655e 92%,transparent)}
+.spotlight-checkpoints{position:absolute;inset:0}
+.spotlight-checkpoint{position:absolute;left:20.5px;width:9px;height:9px;transform:translate(-50%,-50%);border:1.5px solid #82765e;border-radius:50%;background:#1a1c20;box-shadow:0 0 0 2px #171a1e}
+.spotlight-checkpoint[data-status="past"]{width:8px;height:8px;background:#aa8c59;border-color:#c3a775;box-shadow:0 0 0 2px #171a1e}
+.spotlight-checkpoint[data-status="current"]{width:21px;height:21px;border:2px solid #f4d79c;background:#ba935e45;box-shadow:0 0 0 3px #ba935e28,0 0 12px #f4d79c55}
+.spotlight-marker[hidden]{display:none!important}
 .spotlight-marker{position:absolute;left:1px;width:65px;height:66px;transform:translateY(-50%);transform-origin:22px 50%;will-change:transform}
 .spotlight-head{position:absolute;left:0;top:0;width:60px;height:60px;object-fit:contain;filter:drop-shadow(0 2px 3px #0009)}
 .spotlight-card-light{position:absolute;left:40px;top:14px;width:25px;height:38px;border-radius:50%;background:radial-gradient(ellipse at left,#f5d29735,transparent 75%);opacity:.8}
