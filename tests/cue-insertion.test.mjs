@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {demo} from '../src/demo.mjs';
+import {applyShowEdit} from '../src/cue-editor.mjs';
+import {insertionPlan} from '../src/cue-insertion.mjs';
+import {readerDeck} from '../src/inserted-cues.mjs';
+import {buildReaderSteps} from '../src/reader-steps.mjs';
+import {viewFor} from '../src/model.mjs';
+import {recordShowChange,restoreShowChange} from '../src/show-history.mjs';
+const insert=(d,p)=>applyShowEdit(d,{action:'insert-at',frameId:'operator-insert001',expectedEditCount:d.operatorEditCount??0,category:'black',...p});
+test('insert after unanchored NAR without replacing its reading step',()=>{const d=insert(demo,{afterBlockId:'b2',category:'dialogue',text:'새 대사',actor:'A'});assert.deepEqual(d.blocks,demo.blocks);const r=buildReaderSteps(readerDeck(d));assert.deepEqual(r.steps.slice(0,4).map(s=>s.blockId),['b1','b2','operator-view:operator-insert001','b3']);assert.equal(viewFor(d,{index:1}).kind,'black');assert.equal(d.frames[1].operatorCue.actor,'A')});
+test('insert after canonical and inserted cue, exact order',()=>{const d=insert(demo,{afterBlockId:'b4'}),n=insert(d,{afterFrameId:'operator-insert001',frameId:'operator-insert002',category:'subtitle',columns:[{actor:'A',lines:['새 가사']}]});assert.deepEqual(n.frames.slice(2,6).map(f=>f.id),['c3','operator-insert001','operator-insert002','c4']);assert.equal(viewFor(n,{index:4}).kind,'solo')});
+test('split group only after explicit confirmation, preserve all source rows and undo',()=>{const d=structuredClone(demo);d.blocks.splice(4,0,{...d.blocks[3],id:'second',text:'우리의 길을 찾아가'});d.blocks[3].text='새로운 하루를 열어';d.frames[2].sourceBlockIds=['b4','second'];assert.ok(insertionPlan(d,{afterBlockId:'b4'}).split);assert.throws(()=>insert(d,{afterBlockId:'b4'}));const n=insert(d,{afterBlockId:'b4',confirmSplit:true,splitFrameId:'operator-split001'});assert.deepEqual(n.frames.slice(2,5).map(f=>f.kind),['solo','black','solo']);assert.deepEqual([...n.frames[2].columns[0].lines,...n.frames[4].columns[0].lines],d.frames[2].columns[0].lines);assert.deepEqual(n.blocks,d.blocks);assert.deepEqual(restoreShowChange(recordShowChange(d,n,'insert'),'undo').frames,d.frames)});
+test('group with ambiguous row mapping refuses rather than guessing',()=>{const d=structuredClone(demo);d.blocks.splice(4,0,{...d.blocks[3],id:'second',text:'둘째'});d.frames[2].sourceBlockIds=['b4','second'];d.frames[2].columns[0].lines=['한 줄'];assert.throws(()=>insertionPlan(d,{afterBlockId:'b4'}))});
+test('place and image insert without changing source type',()=>{const p=insert(demo,{afterBlockId:'b4',category:'place',columns:[{actor:'',lines:['밤']}]});assert.equal(viewFor(p,{index:3}).kind,'place');const i=insert(demo,{afterBlockId:'b4',category:'image',image:{path:'image/bg.webp',fit:'contain',scale:100,x:0,y:0}});assert.equal(viewFor(i,{index:3}).kind,'image')});

@@ -1,3 +1,4 @@
+import {insertAtPosition,insertionLabels} from './cue-insertion.mjs';
 import {setOperatorCue} from './universal-cue.mjs';
 import {validatePackage} from './model.mjs';
 import {buildCueGroups} from './cue-groups.mjs';
@@ -75,6 +76,7 @@ export function freeCueAnchors(deck){
 export function applyShowEdit(deck,patch){
  assertEditBase(deck,patch);
  if(patch.action==='undo'||patch.action==='redo')return restoreShowChange(deck,patch.action);
+ if(patch.action==='insert-at')return validatePackage({...insertAtPosition(deck,patch),operatorEditCount:editCount(deck)+1});
  if(patch.action==='convert-cue'){
   const index=deck.frames.findIndex(f=>f.id===patch.frameId);if(index<0)throw Error('큐를 찾을 수 없습니다.');
   const frame=deck.frames[index],source=deck.blocks.find(b=>b.id===frame.blockId);
@@ -149,6 +151,7 @@ export function applyShowEdit(deck,patch){
 }
 export function showEditLabel(deck,patch){
  const n=deck.frames.findIndex(f=>f.id===patch.frameId),cue=n<0?'': 'CUE '+String(n+1).padStart(3,'0')+' · ';
+ if(patch.action==='insert-at')return '큐 추가 · '+(insertionLabels[patch.category]??'')+(patch.confirmSplit?' · 그룹 분리':'');
  if(patch.action==='convert-cue')return cue+'카테고리 변경';
  if(patch.action==='delete-cue')return cue+'큐 삭제';
  if(patch.action==='add-cue'){

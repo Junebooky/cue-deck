@@ -400,9 +400,9 @@ test('history undo redo, title rename, delete and add persist in same slot',asyn
  await expect(page.locator('.live-label')).toContainText('/ 8');
  await page.getByRole('button',{name:'대본 관리'}).click();await page.getByRole('button',{name:'수정 이력 · Undo / Redo'}).click();const h=page.getByRole('dialog',{name:'수정 이력'});
  await h.getByRole('button',{name:'↶ 실행 취소'}).click();await expect(page.locator('.live-label')).toContainText('/ 9');await h.getByRole('button',{name:'↷ 다시 실행'}).click();await expect(page.locator('.live-label')).toContainText('/ 8');await h.getByRole('button',{name:'닫기'}).click();
- await page.getByRole('button',{name:'큐 추가 b4',exact:true}).click();const add=page.getByRole('dialog',{name:'큐 추가'});await add.getByRole('textbox',{name:'추가 가사'}).fill('신규 가사');await add.getByRole('button',{name:'큐 추가 저장'}).click();await expect(add).toHaveCount(0);await expect(page.locator('.live-label')).toContainText('/ 9');
+ await page.getByRole('button',{name:'카드 b4 다음 추가',exact:true}).click();await page.getByRole('menuitem',{name:'자막',exact:true}).click();const add=page.getByRole('dialog',{name:'큐 추가'});await add.getByRole('textbox',{name:'추가 가사'}).fill('신규 가사');await add.getByRole('button',{name:'추가',exact:true}).click();await expect(add).toHaveCount(0);await expect(page.locator('.live-label')).toContainText('/ 9');
  await page.getByRole('button',{name:'대본 관리'}).click();await page.getByRole('button',{name:'넘버 제목 편집',exact:true}).click();const titles=page.getByRole('dialog',{name:'넘버 제목 편집'});await titles.getByRole('textbox',{name:'M01 제목'}).fill('새 넘버');await titles.getByRole('button',{name:'저장',exact:true}).first().click();await expect(titles.getByText('원제 복원')).toBeVisible();
- await page.reload();await expect(page.locator('.edited-cue-caption')).toContainText('신규 가사');await page.getByRole('button',{name:'넘버 검색',exact:true}).click();await expect(page.getByRole('dialog',{name:'넘버 검색'})).toContainText('M01. 새 넘버');await page.getByRole('button',{name:'닫기',exact:true}).click();
+ await page.reload();await expect(page.locator('[data-inserted-cue]')).toContainText('신규 가사');await page.getByRole('button',{name:'넘버 검색',exact:true}).click();await expect(page.getByRole('dialog',{name:'넘버 검색'})).toContainText('M01. 새 넘버');await page.getByRole('button',{name:'닫기',exact:true}).click();
  await page.getByRole('button',{name:'대본 관리'}).click();await page.getByRole('button',{name:'수정 이력 · Undo / Redo'}).click();await expect(h).toContainText('큐 추가');await expect(h).toContainText('넘버 제목');
 });
 
@@ -444,13 +444,11 @@ test('insert BLACK cue right after an existing cue or cue group from Script',asy
  await page.getByLabel('공연 데이터 파일').setInputFiles({name:'insert-black.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(d))});
  await page.locator('.version').filter({hasText:'중간 블랙 추가 검증'}).getByRole('button',{name:'활성화'}).click();
  await page.getByRole('button',{name:'닫기',exact:true}).click();
- await page.getByRole('button',{name:'큐 003 다음 블랙 추가'}).click();
- const add=page.getByRole('dialog',{name:'큐 추가'});
- await add.getByRole('textbox',{name:'GO TRIGGER'}).fill('간주 블랙');
- await add.getByRole('button',{name:'블랙 큐 추가'}).click();
- await expect(add).toHaveCount(0);
+ await page.getByRole('button',{name:'카드 second-line 다음 추가',exact:true}).click();
+ await page.getByRole('menuitem',{name:'BLACK',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'큐 추가'})).toHaveCount(0);
  await expect(page.locator('.live-label')).toContainText('/ 10');
- await expect(page.locator('.cue-group-extra')).toContainText('간주 블랙');
+ await expect(page.locator('[data-inserted-cue]')).toContainText('BLACK');
  await page.locator('.cue-group').first().getByRole('button',{name:'큐 003 직접 송출'}).click();
  await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','solo');
  await go(page).click();
@@ -511,15 +509,15 @@ test('right monitor forecasts the actual next arrow even when canonical preview 
 
 test('insert independent solo and duet cards, search, send and persist without new library versions',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
- await page.getByRole('button',{name:'큐 003 다음 큐 추가',exact:true}).click();
+ await page.getByRole('button',{name:'카드 b4 다음 추가',exact:true}).click();await page.getByRole('menuitem',{name:'자막',exact:true}).click();
  let dlg=page.getByRole('dialog',{name:'큐 추가'});
- await dlg.getByRole('textbox',{name:'추가 가사'}).fill('새로운 삽입 가사\n두 번째 줄');await dlg.getByRole('button',{name:'큐 추가 저장'}).click();await expect(dlg).toHaveCount(0);
+ await dlg.getByRole('textbox',{name:'추가 가사'}).fill('새로운 삽입 가사\n두 번째 줄');await dlg.getByRole('button',{name:'추가',exact:true}).click();await expect(dlg).toHaveCount(0);
  const cards=page.locator('[data-inserted-cue]');await expect(cards).toHaveCount(1);await expect(page.locator('.live-label')).toContainText('/ 10');
- await cards.first().getByRole('button',{name:'큐 004 다음 큐 추가',exact:true}).click();
- dlg=page.getByRole('dialog',{name:'큐 추가'});await dlg.getByLabel('큐 유형').selectOption('overlap');
+ await cards.first().getByRole('button',{name:'큐 004 다음 카드 추가',exact:true}).click();await page.getByRole('menuitem',{name:'자막',exact:true}).click();
+ dlg=page.getByRole('dialog',{name:'큐 추가'});await dlg.getByRole('button',{name:'+ 동시 가창',exact:true}).click();
  await dlg.getByLabel('왼쪽 배우').fill('A');await dlg.getByLabel('오른쪽 배우').fill('B');
  await dlg.getByRole('textbox',{name:'추가 가사',exact:true}).fill('왼쪽 가사\n둘째 줄');await dlg.getByRole('textbox',{name:'두 번째 가사'}).fill('오른쪽 가사');
- await expect(dlg.locator('.preview-frame')).toHaveAttribute('data-kind','overlap');await dlg.getByLabel('좌우 자막 너비').fill('60');await dlg.getByRole('button',{name:'큐 추가 저장'}).click();await expect(dlg).toHaveCount(0);await expect(cards).toHaveCount(2);
+ await expect(dlg.locator('.preview-frame')).toHaveAttribute('data-kind','overlap');await dlg.getByLabel('좌우 자막 너비').fill('60');await dlg.getByRole('button',{name:'추가',exact:true}).click();await expect(dlg).toHaveCount(0);await expect(cards).toHaveCount(2);
  await page.getByRole('textbox',{name:'대사 · 가사 검색'}).fill('새로운 삽입 가사');await expect(cards.first()).toHaveClass(/active-hit/);
  await cards.first().locator('.block-text').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','solo');await expect(page.locator('.preview-frame')).toHaveAttribute('data-kind','overlap');
  await page.keyboard.press('ArrowRight');await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','overlap');await expect(page.locator('.live-label')).toContainText('005 / 11');
