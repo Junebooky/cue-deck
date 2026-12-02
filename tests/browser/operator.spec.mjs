@@ -359,6 +359,7 @@ test('visual cue edits save repeatedly in one imported library slot, persist and
  await editor.getByRole('textbox',{name:'가사 1',exact:true}).fill('수정된 첫 가사\n새로운 둘째 가사');
  await expect(editor.locator('.cue-editor-preview > div').last().locator('.caption-cell')).toHaveText(['수정된 첫 가사','새로운 둘째 가사']);
  await editor.getByRole('button',{name:'취소',exact:true}).click();
+ await page.getByRole('alertdialog',{name:'저장하지 않은 변경사항'}).getByRole('button',{name:'변경 버리기'}).click();
  await expect(editor).toHaveCount(0);
  await open();await editor.getByRole('textbox',{name:'가사 1',exact:true}).fill('수정된 첫 가사\n새로운 둘째 가사');
  await editor.getByRole('button',{name:'저장',exact:true}).click();await expect(editor).toHaveCount(0);
