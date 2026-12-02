@@ -672,6 +672,9 @@ test('uploaded PNG remains available after reload and direct PROGRAM playback',a
  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=32;const x=c.getContext('2d');x.fillStyle='white';x.fillRect(8,4,48,24);return c.toDataURL('image/png').split(',')[1]});
  await dlg.getByLabel('이미지 파일 업로드').setInputFiles({name:'test-logo.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
  await expect(dlg.getByText('test-logo.png · 로컬 저장됨')).toBeVisible();await dlg.getByRole('button',{name:'추가',exact:true}).click();const card=page.locator('.inserted-cue').filter({has:page.locator('.script-image-preview')});await expect.poll(()=>card.locator('img').evaluate(e=>e.complete&&e.naturalWidth===64)).toBe(true);await page.reload();await expect.poll(()=>card.locator('img').evaluate(e=>e.complete&&e.naturalWidth===64)).toBe(true);await card.locator('.cue-tag').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','image');await expect.poll(()=>page.locator('.program-frame img').evaluate(e=>e.complete&&e.naturalWidth===64)).toBe(true);
+ await page.locator('#block-b5 .insert-plus').click();await page.getByRole('menuitem',{name:'이미지',exact:true}).click();
+ const tile=dlg.locator('.image-asset-tile[title="test-logo.png"]');await expect(tile).toBeVisible();await tile.click();await expect(tile).toHaveAttribute('aria-pressed','true');
+ await expect(dlg.getByText('test-logo.png · 로컬 저장됨')).toBeVisible();await dlg.getByRole('button',{name:'추가',exact:true}).click();await expect(dlg).toHaveCount(0);await expect(card).toHaveCount(2);
 });
 
 test('operator and audience typography are independent before a show and after reload',async({page})=>{

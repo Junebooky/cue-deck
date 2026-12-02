@@ -23,7 +23,7 @@ test('motion toggle persists and reduced motion still shows static marker',async
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  await page.locator('.transport .go').click();
  await expect(page.locator('.cue-spotlight-layer')).toBeVisible();
- await page.getByRole('button',{name:'스크롤',exact:true}).click();
+ await page.getByRole('button',{name:'대본 설정',exact:true}).click();
  await page.getByRole('button',{name:'스포트라이트'}).click();
  await expect(page.locator('.cue-spotlight-layer')).toHaveCount(0);
  await page.getByRole('button',{name:'닫기',exact:true}).click();
@@ -31,7 +31,7 @@ test('motion toggle persists and reduced motion still shows static marker',async
  await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  await page.locator('.transport .go').click();
  await expect(page.locator('.cue-spotlight-layer')).toHaveCount(0);
- await page.getByRole('button',{name:'스크롤',exact:true}).click();
+ await page.getByRole('button',{name:'대본 설정',exact:true}).click();
  await expect(page.getByRole('button',{name:'스포트라이트'})).toHaveAttribute('aria-pressed','false');
 });
 
@@ -61,7 +61,7 @@ test('spotlight is the only motion graphic; cue effects and fireworks are remove
  await page.keyboard.press('ArrowRight');await expect(light).toHaveAttribute('data-target','b2');
  await page.keyboard.press('ArrowRight');await expect(light).toHaveAttribute('data-target','b3');
  await expect(page.locator('.spotlight-effect-icon,.motion-gallery,.program-fireworks-slot')).toHaveCount(0);
- await page.getByRole('button',{name:'스크롤',exact:true}).click();
+ await page.getByRole('button',{name:'대본 설정',exact:true}).click();
  await expect(page.getByRole('button',{name:'스포트라이트'})).toBeVisible();
  await expect(page.getByRole('slider',{name:'조명 이동 속도'})).toBeVisible();
  await expect(page.getByText('카드 유형별 SVG 효과')).toHaveCount(0);
