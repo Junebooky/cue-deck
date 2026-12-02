@@ -677,11 +677,11 @@ test('uploaded PNG remains available after reload and direct PROGRAM playback',a
 test('operator and audience typography are independent before a show and after reload',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.locator('#block-b4 .block-text').click();
  const program=page.locator('.program-frame'),preview=page.locator('.preview-frame');
- await expect(page.getByRole('button',{name:'가독성 우선',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByRole('button',{name:'운영자',exact:true})).toHaveAttribute('aria-pressed','true');
  await page.getByRole('button',{name:'운영자 자막 크게'}).click();await expect(program).toHaveAttribute('data-scale','105');await expect(preview).toHaveAttribute('data-scale','105');
  await page.getByRole('button',{name:'관객 자막 스타일 100%'}).click();await page.getByRole('slider',{name:'관객 자막 크기'}).fill('30');await page.getByRole('slider',{name:'수직 위치'}).fill('-20');await page.getByRole('button',{name:'스타일 적용'}).click();
  await expect(program).toHaveAttribute('data-scale','105');await expect(preview).toHaveAttribute('data-scale','105');await expect(program.locator('.caption-grid')).toHaveAttribute('data-y-offset','0');
- await page.getByRole('button',{name:'실제 송출 보기',exact:true}).click();await expect(program).toHaveAttribute('data-scale','30');await page.getByRole('button',{name:'가독성 우선',exact:true}).click();await expect(program).toHaveAttribute('data-scale','105');
+ await page.getByRole('button',{name:'관객',exact:true}).click();await expect(program).toHaveAttribute('data-scale','30');await page.getByRole('button',{name:'운영자',exact:true}).click();await expect(program).toHaveAttribute('data-scale','105');
  await page.getByRole('button',{name:'운영자 자막 스타일',exact:true}).click();await page.getByRole('slider',{name:'운영자 자막 크기'}).fill('115');await page.getByRole('button',{name:'운영자 설정 저장'}).click();await expect(program).toHaveAttribute('data-scale','115');
  await page.reload();await expect(page.getByRole('button',{name:'관객 자막 스타일 30%'})).toBeVisible();await page.locator('#block-b4 .block-text').click();await expect(program).toHaveAttribute('data-scale','115');
 });
