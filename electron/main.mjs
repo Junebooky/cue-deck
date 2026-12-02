@@ -14,7 +14,7 @@ import {validScale,readScale,advanceStyleSequence} from '../src/caption-scale.mj
 import {validFont,readFont,DEFAULT_FONT} from '../src/caption-fonts.mjs';
 import {isNativeCueShortcut} from '../src/shortcuts.mjs';
 import {cueWidths,updateWidths,assertWidthEdit} from '../src/caption-widths.mjs';
-import {readSettings,effectiveStyle,editSettings} from '../src/caption-style.mjs';
+import {readSettings,effectiveStyle,editSettings,validStyle} from '../src/caption-style.mjs';
 import {assertVersionDelete} from '../src/version-delete.mjs';
 import {readPerformance,withPerformance} from '../src/performance-data.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
@@ -27,6 +27,15 @@ let captionScale=100,captionFont=DEFAULT_FONT,scaleChanging=false,widthChanging=
 const stylePath=id=>path.join(app.getPath('userData'),'shows',id+'.style.json');
 async function loadStyle(id){const embedded=readPerformance(versions.get(id));if(embedded)return embedded.captionSettings;try{return readSettings(JSON.parse(await readFile(stylePath(id),'utf8')))}catch(e){if(e.code==='ENOENT')return null;throw Error('자막 스타일 읽기 실패: '+e.message)}}
 const settings=()=>readSettings(captionSettings,captionFont,captionScale);
+let liveCaptionDraft=null,closedCaptionToken=null;
+const renderSettings=()=>liveCaptionDraft?{...settings(),style:liveCaptionDraft.style}:settings();
+function clearLiveCaptionDraft(token=null){
+ if(token&&liveCaptionDraft&&liveCaptionDraft.token!==token)return false;
+ if(token||liveCaptionDraft)closedCaptionToken=token??liveCaptionDraft.token;
+ const changed=!!liveCaptionDraft;liveCaptionDraft=null;return changed;
+}
+function publishCaptionStyle(){state=advanceStyleSequence(state);sendOutput();notify()}
+
 const widthPath=id=>path.join(app.getPath('userData'),'shows',id+'.widths.json');
 async function loadWidths(id){const embedded=readPerformance(versions.get(id));if(embedded)return embedded.captionWidths;try{const v=JSON.parse(await readFile(widthPath(id),'utf8'));return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch(e){if(e.code==='ENOENT')return {};throw Error('열 너비 설정을 읽을 수 없습니다: '+e.message)}}
 const scalePath=()=>path.join(app.getPath('userData'),'caption-scale.json');
@@ -47,8 +56,8 @@ async function persistWorking(candidate,style=settings(),widths=captionWidths,la
  return next;
 }
 function assertWorking(id){if(workingErrors.has(id))throw Error('편집 대본 읽기 실패. 기존 파일을 보존했습니다: '+workingErrors.get(id))}
-const snapshot=()=>({revision:++revision,deck,state,active,captionScale:settings().style.scale,captionFont:settings().style.font,captionSettings,captionWidths,versions:[...versions].map(([id,d])=>({id,title:d.title,revision:d.revision,count:d.frames.length})),output:{open:localOnly||!!audience&&!audience.isDestroyed(),localOnly,ready,displayId,ack,error:outputError,testing,testView:testing?output().view:null}});
-const output=()=>({sequence:state.sequence,captionScale:settings().style.scale,captionFont:settings().style.font,typography:effectiveStyle(settings(),testing?null:deck.frames[state.index]),ratios:testing?null:cueWidths(captionWidths,deck.frames[state.index]),view:testing?testView(displays().find(d=>d.id===displayId)??{label:'Display',width:0,height:0}):viewFor(deck,state)});
+const snapshot=()=>({revision:++revision,deck,state,active,captionScale:settings().style.scale,captionFont:settings().style.font,captionSettings,captionWidths,liveCaptionStyle:liveCaptionDraft?.style??null,versions:[...versions].map(([id,d])=>({id,title:d.title,revision:d.revision,count:d.frames.length})),output:{open:localOnly||!!audience&&!audience.isDestroyed(),localOnly,ready,displayId,ack,error:outputError,testing,testView:testing?output().view:null}});
+const output=()=>({sequence:state.sequence,captionScale:renderSettings().style.scale,captionFont:renderSettings().style.font,typography:effectiveStyle(renderSettings(),testing?null:deck.frames[state.index]),ratios:testing?null:cueWidths(captionWidths,deck.frames[state.index]),view:testing?testView(displays().find(d=>d.id===displayId)??{label:'Display',width:0,height:0}):viewFor(deck,state)});
 const notify=()=>{if(operator&&!operator.isDestroyed())operator.webContents.send('deck:state-update',snapshot())};
 function validPlacement(w){
  const d=screen.getAllDisplays().find(d=>d.id===displayId);
@@ -72,7 +81,7 @@ function requireAudience(e){if(!audience||e.sender!==audience.webContents)throw 
 function win(options,mode){const w=new BrowserWindow({...options,backgroundColor:'#000000',webPreferences:{preload:path.join(here,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:mode!=='audience'}});w.webContents.setWindowOpenHandler(()=>({action:'deny'}));w.webContents.on('will-navigate',e=>e.preventDefault());if(mode==='operator'){w.webContents.on('before-input-event',(_event,input)=>{w.webContents.setIgnoreMenuShortcuts(isNativeCueShortcut(input))})}return w}
 function loadWindow(w,mode){return w.loadFile(path.join(here,'../dist/index.html'),{query:{mode}})}
 function displays(){return describeDisplays(screen.getAllDisplays(),operator&&!operator.isDestroyed()?screen.getDisplayMatching(operator.getBounds()).id:null,screen.getPrimaryDisplay().id)}
-function stopOutput(message=''){clearTimeout(ackTimer);clearTimeout(startTimer);clearInterval(placementTimer);localOnly=false;ready=false;ack=-1;started=false;testing=false;outputError=message;displayId=null;state=playback(state,{type:'BLACK'},deck.frames.length);const old=audience;audience=null;if(old&&!old.isDestroyed()){old.hide();old.destroy()}notify()}
+function stopOutput(message=''){clearLiveCaptionDraft();clearTimeout(ackTimer);clearTimeout(startTimer);clearInterval(placementTimer);localOnly=false;ready=false;ack=-1;started=false;testing=false;outputError=message;displayId=null;state=playback(state,{type:'BLACK'},deck.frames.length);const old=audience;audience=null;if(old&&!old.isDestroyed()){old.hide();old.destroy()}notify()}
 async function loadVersions(){await mkdir(dataDir(),{recursive:true});for(const file of await readdir(dataDir())){if(!/^[a-f0-9]{64}\.json$/.test(file))continue;try{const raw=await readFile(path.join(dataDir(),file),'utf8');if(createHash('sha256').update(raw).digest('hex')!==file.slice(0,-5))continue;versions.set(file.slice(0,-5),validatePackage(JSON.parse(raw)))}catch{}}for(const [id,base] of versions)versions.set(id,await readWorking(id,base));try{const saved=(await readFile(path.join(dataDir(),'active'),'utf8')).trim();if(versions.has(saved))active=saved}catch{}deck=versions.get(active)}
 async function persistActive(id){const temp=path.join(dataDir(),'active.tmp');await writeFile(temp,id,'utf8');await rename(temp,path.join(dataDir(),'active'))}
 function register(){
@@ -109,6 +118,7 @@ function register(){
  ipcMain.handle('deck:stop',e=>{requireOperator(e);stopOutput();return snapshot()});
  ipcMain.handle('deck:caption-scale',async(e,value)=>{
   requireOperator(e);
+  if(liveCaptionDraft)throw Error('라이브 자막 편집을 먼저 완료하세요.');
   if(!validScale(value))throw new Error('자막 크기는 30~120%, 5% 단위만 가능합니다.');
   if(scaleChanging||widthChanging||changingDeck||(audience&&!ready))throw new Error('진행 중인 작업 또는 관객 화면 응답을 확인하세요.');
   if(value===settings().style.scale)return snapshot();
@@ -119,6 +129,7 @@ function register(){
  });
  ipcMain.handle('deck:caption-font',async(e,value)=>{
   requireOperator(e);
+  if(liveCaptionDraft)throw Error('라이브 자막 편집을 먼저 완료하세요.');
   if(!validFont(value))throw new Error('지원하지 않는 자막 폰트');
   if(scaleChanging||widthChanging||changingDeck||(audience&&!ready))throw new Error('진행 중인 작업 또는 관객 화면 응답을 확인하세요.');
   if(value===settings().style.font)return snapshot();
@@ -127,12 +138,29 @@ function register(){
    await persistWorking(deck,{...settings(),style:{...settings().style,font:value}});state=advanceStyleSequence(state);sendOutput();notify();return snapshot();
   }finally{scaleChanging=false}
  });
- ipcMain.handle('deck:caption-style',async(e,expected,index,value)=>{
+ ipcMain.handle('deck:caption-style-preview',(e,expected,token,value)=>{
+  requireOperator(e);
+  if(typeof token!=='string'||!/^[a-zA-Z0-9-]{8,100}$/.test(token)||expected!==active)throw Error('라이브 스타일 세션 또는 대본이 변경되었습니다.');
+  if(value===null){if(clearLiveCaptionDraft(token)&&outputActive()&&started)publishCaptionStyle();return true}
+  if(token===closedCaptionToken)return false;
+  if(!outputActive()||!started||changingDeck||scaleChanging||widthChanging||styleLoadError||!validStyle(value))throw Error('공연 송출 상태 또는 자막 스타일 범위를 확인하세요.');
+  if(liveCaptionDraft&&liveCaptionDraft.token!==token)throw Error('다른 라이브 스타일 편집이 진행 중입니다.');
+  if(!liveCaptionDraft&&audience&&!ready)throw Error('관객 화면 연결을 확인하세요.');
+  if(JSON.stringify(renderSettings().style)===JSON.stringify(value))return true;
+  liveCaptionDraft={token,style:{...value}};publishCaptionStyle();return true;
+ });
+ ipcMain.handle('deck:caption-style',async(e,expected,index,value,token=null)=>{
   requireOperator(e);if(styleLoadError)throw Error(styleLoadError);
-  if(active!==expected||changingDeck||scaleChanging||widthChanging||(audience&&!ready))throw Error('대본 또는 송출 준비 상태를 확인하세요.');
+  const ownDraft=index===null&&token&&liveCaptionDraft?.token===token;
+  if(token&&(index!==null||!outputActive()||!started||token===closedCaptionToken))throw Error('라이브 편집 세션이 종료되었습니다.');
+  if(liveCaptionDraft&&!ownDraft)throw Error('라이브 자막 편집을 먼저 완료하세요.');
+  if(active!==expected||changingDeck||scaleChanging||widthChanging||(audience&&!ready&&!ownDraft))throw Error('대본 또는 송출 준비 상태를 확인하세요.');
   const updated=editSettings(settings(),deck,index,value,outputActive(),state.index);
   scaleChanging=true;
-  try{await persistWorking(deck,updated,captionWidths,index===null?'전체 자막 스타일':'CUE '+String(index+1).padStart(3,'0')+' · 개별 스타일');if(index===null){state=advanceStyleSequence(state);sendOutput()}notify();return snapshot()}finally{scaleChanging=false}
+  try{await persistWorking(deck,updated,captionWidths,index===null?'전체 자막 스타일':'CUE '+String(index+1).padStart(3,'0')+' · 개별 스타일');
+   if(index===null){if(token)clearLiveCaptionDraft(token);publishCaptionStyle()}else notify();
+   return snapshot()
+  }finally{scaleChanging=false}
  });
  ipcMain.handle('deck:caption-widths',async(e,expected,index,value)=>{
   requireOperator(e);if(widthLoadError)throw Error(widthLoadError);if(changingDeck||scaleChanging||widthChanging)throw Error('다른 설정 작업 중입니다.');

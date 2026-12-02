@@ -262,3 +262,5 @@
 .console .block:hover>.insert-plus,.console .cue-group-extra:hover>.insert-plus,.console .insert-plus:hover,.console .insert-plus[aria-expanded=true]{background:transparent;border:0;box-shadow:none;opacity:1;color:#9bc1ff}
 .console .insert-plus:focus-visible{background:transparent;outline:2px solid #82aaff;outline-offset:1px;opacity:1;color:#9bc1ff}
 @media(prefers-reduced-motion:reduce){.console .insert-plus{transition:none}}
+
+.console .program-live-style{font-size:11px;padding:4px 7px;border-radius:6px;color:#d7e1f0;margin-left:5px;white-space:nowrap}.live-style-banner{border:1px solid #658a76;background:#25362e;border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:6px;font-size:12px;color:#c3ead2}.live-style-banner small{grid-column:1/-1;color:#bdcbbf;line-height:1.5}.live-style-banner>span{font-variant-numeric:tabular-nums}
