@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {motionKey,motionEffect,spotlightPosition} from '../src/cue-motion.mjs';
+import {motionKey,motionEffect,motionEffects,spotlightPosition,MOTION_CATALOG} from '../src/cue-motion.mjs';
 import {cleanPrefs} from '../src/operator-navigation.mjs';
 const cue={deckKey:'a',blockId:'b1',index:0,kind:'place',sceneId:'s1',hold:false,finished:false};
 test('motion tracks confirmed cue and reading positions independently of audience black',()=>{
@@ -29,4 +29,13 @@ test('operator motion preferences are independently clamped and persistable',()=
  assert.equal(cleanPrefs({motionSpeed:999}).motionSpeed,500);
  assert.equal(cleanPrefs({motionSpeed:NaN}).motionSpeed,280);
  assert.equal(cleanPrefs({motionEffects:false}).motionEffects,false);
+});
+
+test('all bundled effects are reachable and milestones do not mask card effects',()=>{
+ assert.equal(MOTION_CATALOG.length,9);
+ const place={...cue,index:4,sceneId:'s2',blockId:'b8'};
+ assert.deepEqual(motionEffects(cue,place),['location-reveal','scene-checkpoint']);
+ assert.deepEqual(motionEffects(place,{...place,index:5,kind:'black',finished:true}),['black-curtain','finale-star']);
+ assert.deepEqual(motionEffects(place,{...place,index:5,kind:'overlap',finished:true}),['duet-beam','finale-star']);
+ assert.deepEqual(motionEffects(place,place),[]);
 });

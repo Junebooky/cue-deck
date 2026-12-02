@@ -51,3 +51,20 @@ test('rail checkpoints follow real cards, current and past status, and scroll al
  await page.keyboard.press('ArrowLeft');await expect(current).toHaveAttribute('data-checkpoint','block-b1');
  await page.goto('/?mode=audience');await expect(page.locator('.spotlight-checkpoint')).toHaveCount(0);
 });
+
+
+test('visible SVG effects replay on cue changes, with simultaneous scene milestones',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ const light=page.locator('.cue-spotlight-layer');
+ await page.locator('.transport .go').click();
+ await expect(light.locator('[data-effect="location-reveal"].spotlight-effect-icon')).toHaveAttribute('src',/location-reveal\.svg\?play=/);
+ await page.keyboard.press('ArrowRight');await expect(light.locator('.spotlight-effect-icon[data-effect="black-curtain"]')).toHaveCount(1);
+ await page.keyboard.press('ArrowRight');await expect(light.locator('.spotlight-effect-icon[data-effect="focus-lock"]')).toHaveCount(1);
+ await page.locator('#block-b5 .cue-tag').click();await expect(light.locator('.spotlight-effect-icon[data-effect="duet-beam"]')).toHaveCount(1);
+ await page.locator('#block-b8 .cue-tag').click();await expect(light.locator('.spotlight-effect-icon[data-effect="location-reveal"]')).toHaveCount(1);await expect(light.locator('.spotlight-effect-icon[data-effect="scene-checkpoint"]')).toHaveCount(1);
+ await page.locator('#block-b11 .cue-tag').click();await expect(light.locator('.spotlight-effect-icon[data-effect="finale-star"]')).toHaveCount(1);
+ await page.getByRole('button',{name:'스크롤',exact:true}).click();await page.getByText('SVG 애니메이션 9종 미리보기').click();
+ const gallery=page.locator('.motion-gallery-grid');await expect(gallery.getByRole('button')).toHaveCount(9);
+ await gallery.getByRole('button',{name:'이미지 등장 애니메이션 재생'}).click();await expect(gallery.getByRole('button',{name:'이미지 등장 애니메이션 재생'}).locator('img')).toHaveAttribute('src',/image-reveal\.svg\?play=/);
+ await expect(page.locator('.live-label')).toContainText('009 / 9');
+});

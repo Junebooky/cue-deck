@@ -1,6 +1,7 @@
 /* Operator-only, independent of the audience caption renderer. */
 .console .script.spotlight-enabled{position:relative}
 .console .script.spotlight-enabled .script-scroll{padding-left:49px}
+.console .script.spotlight-enabled.spotlight-effects .script-scroll{padding-left:91px}
 .console .cue-spotlight-layer{position:absolute;z-index:4;overflow:hidden;pointer-events:none;user-select:none;contain:layout paint}
 .console .cue-spotlight-layer[hidden]{display:none!important}
 .spotlight-rail{position:absolute;left:20px;top:8px;bottom:8px;width:1px;background:linear-gradient(180deg,transparent,#b49a655e 8%,#b49a655e 92%,transparent)}
@@ -12,7 +13,18 @@
 .spotlight-marker{position:absolute;left:1px;width:65px;height:66px;transform:translateY(-50%);transform-origin:22px 50%;will-change:transform}
 .spotlight-head{position:absolute;left:0;top:0;width:60px;height:60px;object-fit:contain;filter:drop-shadow(0 2px 3px #0009)}
 .spotlight-card-light{position:absolute;left:40px;top:14px;width:25px;height:38px;border-radius:50%;background:radial-gradient(ellipse at left,#f5d29735,transparent 75%);opacity:.8}
-.spotlight-burst{position:absolute;left:32px;top:24px;width:29px;height:29px;opacity:0}
+.spotlight-burst{position:absolute;left:40px;top:10px;width:48px;height:48px;display:flex;align-items:center;justify-content:center}
+.spotlight-effect-icon{position:absolute;inset:0;width:48px;height:48px;object-fit:contain;filter:drop-shadow(0 2px 3px #000b)}
+.spotlight-effect-icon:nth-child(2){left:0;top:36px;width:40px;height:40px}
+.spotlight-effect-icon:nth-child(3){left:0;top:-36px;width:40px;height:40px}
+.spotlight-effects .spotlight-marker{width:90px}
+.spotlight-effects .spotlight-card-light{left:45px;width:46px}
+.motion-gallery{font-size:12px;color:#d9c8aa}
+.motion-gallery summary{cursor:pointer;padding:6px 0}
+.motion-gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:5px}
+.motion-gallery-grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;padding:5px 2px;background:#20252d;border-color:#46424a}
+.motion-gallery-grid img{width:48px;height:48px;object-fit:contain}
+.motion-gallery-grid small{font-size:10px;white-space:normal;text-align:center}
 .cue-spotlight-layer[data-kind="place"] .spotlight-card-light{background:radial-gradient(ellipse at left,#9bd8b252,transparent 75%)}
 .cue-spotlight-layer[data-kind="black"] .spotlight-card-light{opacity:.35}
 .spotlight-settings{display:grid;gap:12px;border-top:1px solid #41454d;padding-top:12px;margin-top:10px}

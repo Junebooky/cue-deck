@@ -1,6 +1,9 @@
-import React,{useLayoutEffect,useRef} from 'react';
-import {motionKey,motionEffect,spotlightPosition} from './cue-motion.mjs';
+import React,{useLayoutEffect,useRef,useState} from 'react';
+import {motionKey,motionEffects,spotlightPosition,MOTION_CATALOG} from './cue-motion.mjs';
 const asset=name=>import.meta.env.BASE_URL+'animations/'+name+'.svg';
+// A fresh URL restarts the SVG's internal CSS animation, even for consecutive identical cue types.
+let playSequence=0;
+const replayAsset=name=>asset(name)+'?play='+(++playSequence);
 
 // One decorative layer, mounted only by Operator. It observes confirmed reading state.
 export default function CueSpotlight({readerRef,enabled,speed,effects,cue}){
@@ -11,6 +14,15 @@ export default function CueSpotlight({readerRef,enabled,speed,effects,cue}){
   let ticket=0,disposed=false;
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
   const cancel=el=>el.getAnimations?.().forEach(a=>a.cancel());
+  const clearEffects=()=>{for(const el of burst.children)cancel(el);burst.replaceChildren();delete overlay.dataset.effects;};
+  function playEffects(names){
+   clearEffects();overlay.dataset.effects=names.join(' ');
+   names.forEach((name,index)=>{
+    const img=document.createElement('img');img.className='spotlight-effect-icon';img.alt='';img.draggable=false;img.dataset.effect=name;img.src=replayAsset(name);burst.append(img);
+    // Each animation runs independently; nothing delays the actual cue transport.
+    img.animate?.([{opacity:0,transform:'scale(.65)'},{opacity:1,transform:'scale(1.06)',offset:.22},{opacity:1,transform:'scale(1)',offset:.72},{opacity:0,transform:'scale(.94)'}],{duration:Math.max(760,speed+400),delay:index*100,easing:'ease-out',fill:'both'});
+   });
+  }
   function target(){
    if(!cue.blockId)return null;
    const block=document.getElementById('block-'+cue.blockId);
@@ -58,7 +70,7 @@ export default function CueSpotlight({readerRef,enabled,speed,effects,cue}){
    nodes.replaceChildren(fragment);
   }
   function hideMarker(){
-   head.hidden=true;delete overlay.dataset.target;delete overlay.dataset.kind;cancel(head);cancel(burst);burst.style.opacity='0';
+   head.hidden=true;delete overlay.dataset.target;delete overlay.dataset.kind;cancel(head);clearEffects();
   }
   function sync(){
    if(disposed)return;
@@ -76,18 +88,15 @@ export default function CueSpotlight({readerRef,enabled,speed,effects,cue}){
    const old=previous.current,key=motionKey(cue),changed=old?.key!==key;
    head.style.top=y+'px';overlay.dataset.target=cue.blockId;overlay.dataset.kind=cue.kind;
    if(changed){
-    cancel(head);cancel(burst);burst.style.opacity='0';
-    const effect=motionEffect(old?.cue,cue);
-    overlay.dataset.effect=effect||'';
+    cancel(head);clearEffects();
+    const names=motionEffects(old?.cue,cue);
+    overlay.dataset.effect=names[0]||'';
     if(!reduce.matches){
      const delta=old?.cue.deckKey===cue.deckKey?Math.max(-160,Math.min(160,old.y-y)):0;
      head.animate?.([{transform:'translateY(calc(-50% + '+delta+'px)) rotate(-9deg)',opacity:.58},{transform:'translateY(-50%) rotate(3deg)',opacity:1,offset:.76},{transform:'translateY(-50%) rotate(0deg)',opacity:1}],{duration:speed,easing:'cubic-bezier(.2,.75,.25,1)'});
-     if(effects&&effect){
-      burst.src=asset(effect);
-      burst.animate?.([{opacity:0,transform:'scale(.7)'},{opacity:.95,transform:'scale(1)',offset:.35},{opacity:0,transform:'scale(1.08)'}],{duration:Math.max(360,speed+120),easing:'ease-out'});
-     }
+     if(effects&&names.length)playEffects(names);
     }
-   }else if(reduce.matches||!effects){cancel(burst);burst.style.opacity='0';if(reduce.matches)cancel(head)}
+   }else if(reduce.matches||!effects){clearEffects();if(reduce.matches)cancel(head)}
    previous.current={cue,key,y};
   }
   function schedule(){cancelAnimationFrame(ticket);ticket=requestAnimationFrame(sync)}
@@ -105,7 +114,13 @@ export default function CueSpotlight({readerRef,enabled,speed,effects,cue}){
   <div ref={marker} className="spotlight-marker" hidden>
    <span className="spotlight-card-light"/>
    <img className="spotlight-head" src={asset('cinematic-spotlight')} alt="" draggable={false}/>
-   <img ref={fx} className="spotlight-burst" src={asset('focus-lock')} alt="" draggable={false}/>
+   <div ref={fx} className="spotlight-burst"/>
   </div>
  </div>;
+}
+
+// Operator settings only: every bundled SVG can be replayed without sending any cue.
+export function MotionGallery(){
+ const [playing,setPlaying]=useState(null);
+ return <details className="motion-gallery"><summary>SVG 애니메이션 9종 미리보기</summary><div className="motion-gallery-grid">{MOTION_CATALOG.map(([name,label])=><button key={name} type="button" aria-label={label+' 애니메이션 재생'} onClick={()=>setPlaying({name,src:replayAsset(name)})}><img key={playing?.name===name?playing.src:name} src={playing?.name===name?playing.src:asset(name)} alt=""/><small>{label}</small></button>)}</div></details>;
 }
