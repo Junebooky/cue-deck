@@ -141,7 +141,7 @@ test('E records active cue and READ without altering playback, ignores repeat an
  await page.keyboard.down('e');await page.keyboard.down('e');await page.keyboard.up('e');await expect(page.locator('#block-b1 .error-mark')).toContainText('2회');await memo.press('Escape');await page.keyboard.press('Control+z');await expect(page.locator('#block-b1 .error-mark')).toContainText('1회');
  await page.keyboard.press('ArrowRight');await expect(page.locator('#block-b2')).toHaveClass(/reading-hold/);await page.keyboard.press('e');await expect(page.locator('#block-b2 .error-mark')).toContainText('1회');await expect(page.locator('.program-frame .caption-cell')).toHaveCount(0);await expect(memo).toBeFocused();await memo.fill('내레이션 확인');await memo.press('Enter');
  await page.getByRole('textbox',{name:'대사 · 가사 검색'}).fill('e');await page.keyboard.press('e');await expect(page.locator('#block-b2 .error-mark')).toContainText('1회');
- await page.getByRole('button',{name:'스크롤',exact:true}).click();await page.getByRole('button',{name:/오류 기록 보기/}).click();await expect(page.locator('.note-item')).toHaveCount(2);await expect(page.locator('.note-item').first().locator('textarea').last()).toHaveValue('장소 표시 지연');await expect(page.locator('.note-item').last().locator('textarea').last()).toHaveValue('내레이션 확인');await page.locator('.note-item').last().getByRole('checkbox').check();await page.reload();await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.getByRole('button',{name:'스크롤',exact:true}).click();await page.getByRole('button',{name:/오류 기록 보기/}).click();await expect(page.locator('.note-item')).toHaveCount(2);await expect(page.locator('.note-item').last().locator('textarea').last()).toHaveValue('내레이션 확인');await expect(page.locator('.note-item').last().getByRole('checkbox')).toBeChecked();
+ await page.getByRole('button',{name:'대본 설정',exact:true}).click();await page.getByRole('button',{name:/오류 기록 보기/}).click();await expect(page.locator('.note-item')).toHaveCount(2);await expect(page.locator('.note-item').first().locator('textarea').last()).toHaveValue('장소 표시 지연');await expect(page.locator('.note-item').last().locator('textarea').last()).toHaveValue('내레이션 확인');await page.locator('.note-item').last().getByRole('checkbox').check();await page.reload();await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.getByRole('button',{name:'대본 설정',exact:true}).click();await page.getByRole('button',{name:/오류 기록 보기/}).click();await expect(page.locator('.note-item')).toHaveCount(2);await expect(page.locator('.note-item').last().locator('textarea').last()).toHaveValue('내레이션 확인');await expect(page.locator('.note-item').last().getByRole('checkbox')).toBeChecked();
 });
 
 test('B/E physical keys work on focused buttons, Korean layout and Ctrl aliases; protected input and repeat',async({page})=>{
@@ -248,7 +248,7 @@ test('performance focus is automatic, gives script more room, preserves output a
  await page.getByRole('button',{name:'운영 설정',exact:true}).click();await page.getByRole('button',{name:'10%',exact:true}).click();await page.getByRole('button',{name:'완료',exact:true}).click();
  await expect(program).toHaveText(original);expect(await page.evaluate(()=>window.playbackCalls)).toBe(0);
  await page.keyboard.press('Escape');await page.getByRole('button',{name:'공연 종료 · Enter'}).click();await expect(page.locator('.top')).toBeVisible();await expect(page.locator('.scenes')).toBeVisible();await expect(page.locator('.console')).not.toHaveClass(/performance-focus/);
- await page.getByRole('button',{name:'스크롤',exact:true}).click();await expect(page.getByRole('button',{name:'10%',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'대본 설정',exact:true}).click();await expect(page.getByRole('button',{name:'10%',exact:true})).toHaveAttribute('aria-pressed','true');
 });
 test('look ahead anchors current read or cue near top in ordinary rehearsal, including near the end',async({page})=>{
  await page.setViewportSize({width:1440,height:900});await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
@@ -256,7 +256,7 @@ test('look ahead anchors current read or cue near top in ordinary rehearsal, inc
  await page.keyboard.press('ArrowRight');await expect(page.locator('.live-label')).toContainText('001 / 9');await page.keyboard.press('ArrowRight');await expect(page.locator('#block-b2')).toHaveClass(/reading-hold/);await nearTop('#block-b2');
  await page.keyboard.press('ArrowRight');await expect(page.locator('.live-label')).toContainText('002 / 9');await page.keyboard.press('ArrowRight');await expect(page.locator('.live-label')).toContainText('003 / 9');await nearTop('#block-b4');
  await page.getByRole('button',{name:'넘버 검색',exact:true}).click();const dialog=page.getByRole('dialog',{name:'넘버 검색'});await dialog.getByRole('searchbox').fill('M03');await dialog.getByRole('searchbox').press('Enter');await expect(dialog).toHaveCount(0);await page.locator('#block-b11 .block-text').click();await expect(page.locator('.live-label')).toContainText('009 / 9');await nearTop('.script-scroll .block.live');
- await page.getByRole('button',{name:'스크롤',exact:true}).click();await page.getByRole('button',{name:'중앙',exact:true}).click();await page.getByRole('button',{name:'완료',exact:true}).click();await page.reload();await page.getByRole('button',{name:'스크롤',exact:true}).click();await expect(page.getByRole('button',{name:'중앙',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'대본 설정',exact:true}).click();await page.getByRole('button',{name:'중앙',exact:true}).click();await page.getByRole('button',{name:'완료',exact:true}).click();await page.reload();await page.getByRole('button',{name:'대본 설정',exact:true}).click();await expect(page.getByRole('button',{name:'중앙',exact:true})).toHaveAttribute('aria-pressed','true');
 });
 
 test('single-active duet expands to the ordinary lyric layout in program and preview',async({page})=>{
@@ -340,7 +340,7 @@ test('quick E memo appends repeated reasons, protects typing and preserves curre
  await expect(page.locator('#block-b1 .error-mark')).toContainText('1회');
  await page.keyboard.press('e');await expect(memo).toBeFocused();await memo.fill('두 번째 오류');await page.getByRole('button',{name:'저장 · Enter'}).click();
  await expect(page.locator('#block-b1 .error-mark')).toContainText('2회');
- await page.getByRole('button',{name:'스크롤',exact:true}).click();await page.getByRole('button',{name:/오류 기록 보기/}).click();
+ await page.getByRole('button',{name:'대본 설정',exact:true}).click();await page.getByRole('button',{name:/오류 기록 보기/}).click();
  await expect(page.locator('.note-item')).toHaveCount(1);
  await expect(page.locator('.note-item textarea').last()).toHaveValue('첫 오류\nbe\n두 번째 오류');
 });
@@ -681,7 +681,7 @@ test('operator and audience typography are independent before a show and after r
  await page.getByRole('button',{name:'운영자 자막 크게'}).click();await expect(program).toHaveAttribute('data-scale','105');await expect(preview).toHaveAttribute('data-scale','105');
  await page.getByRole('button',{name:'관객 자막 스타일 100%'}).click();await page.getByRole('slider',{name:'관객 자막 크기'}).fill('30');await page.getByRole('slider',{name:'수직 위치'}).fill('-20');await page.getByRole('button',{name:'스타일 적용'}).click();
  await expect(program).toHaveAttribute('data-scale','105');await expect(preview).toHaveAttribute('data-scale','105');await expect(program.locator('.caption-grid')).toHaveAttribute('data-y-offset','0');
- await page.getByRole('button',{name:'관객',exact:true}).click();await expect(program).toHaveAttribute('data-scale','30');await page.getByRole('button',{name:'운영자',exact:true}).click();await expect(program).toHaveAttribute('data-scale','105');
+ await page.getByRole('button',{name:'관객',exact:true}).click();await expect(page.getByRole('button',{name:'운영자 자막 크게'})).toHaveCount(0);await expect(program).toHaveAttribute('data-scale','30');await page.getByRole('button',{name:'운영자',exact:true}).click();await expect(program).toHaveAttribute('data-scale','105');
  await page.getByRole('button',{name:'운영자 자막 스타일',exact:true}).click();await page.getByRole('slider',{name:'운영자 자막 크기'}).fill('115');await page.getByRole('button',{name:'운영자 설정 저장'}).click();await expect(program).toHaveAttribute('data-scale','115');
  await page.reload();await expect(page.getByRole('button',{name:'관객 자막 스타일 30%'})).toBeVisible();await page.locator('#block-b4 .block-text').click();await expect(program).toHaveAttribute('data-scale','115');
 });
@@ -715,12 +715,12 @@ test('BLACK attached to a lyric group is rendered as a separate cue card and kee
  await expect(page.locator('.brand')).toContainText('BLACK 독립 카드 검증');
  await page.getByRole('button',{name:'닫기',exact:true}).click();
  const group=page.locator('.cue-group').filter({hasText:'새로운 하루를 열어'});
- const black=page.locator('.black-cue-card').filter({hasText:'음악 전환 후 BLACK'});
+ const black=page.locator('.black-cue-card[title="음악 전환 후 BLACK"]');
  await expect(group).toHaveCount(1);await expect(group.locator('.black-cue-card')).toHaveCount(0);
  await expect(black).toHaveCount(1);expect(await black.evaluate(el=>el.closest('.cue-group'))).toBeNull();
  expect(await black.evaluate(el=>el.closest('.reader-unit-content')?.getAttribute('data-direct-cue'))).toBe('3');
- await expect(black.locator('.black-cue-preview')).toBeVisible();
- await black.click();await expect(page.locator('.live-label')).toContainText('004 / 10');await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','black');
+ await expect(black.locator('.black-cue-preview,.black-cue-trigger')).toHaveCount(0);
+ await black.click();await expect(page.locator('.live-label')).toContainText('004 / 10');await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','black');await expect(black).toBeInViewport();await expect(page.locator('.cue-spotlight-layer')).toHaveAttribute('data-target','black-cue-legacy-black-in-group');
  await go(page).click();await expect(page.locator('.live-label')).toContainText('005 / 10');await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','overlap');
  const pastBlack=page.getByRole('button',{name:'이전 대본 큐 004 BLACK'});
  await expect(pastBlack).toBeVisible();await expect(black).toBeHidden();
@@ -730,8 +730,8 @@ test('BLACK attached to a lyric group is rendered as a separate cue card and kee
 test('newly inserted BLACK uses the same independent preview card',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  await page.locator('#block-b4 .insert-plus').click();await page.getByRole('menuitem',{name:'BLACK',exact:true}).click();
- const card=page.locator('.black-cue-card').filter({hasText:'BLACK SCREEN'});
- await expect(card).toHaveCount(1);await expect(card.locator('.black-cue-preview')).toBeVisible();
+ const card=page.locator('.black-cue-card');
+ await expect(card).toHaveCount(1);await expect(card.locator('.black-cue-preview,.black-cue-trigger')).toHaveCount(0);
  await expect(card.locator('.cue-tag')).toContainText('BLACK');
  await card.locator('.cue-tag').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','black');
  await expect(page.locator('.live-label')).toContainText('004 / 10');

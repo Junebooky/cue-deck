@@ -15,6 +15,8 @@ export default function CueSpotlight({readerRef,enabled,speed,cue}){
    const block=document.getElementById('block-'+cue.blockId);
    if(!block||!root.contains(block))return null;
    if(cue.hold)return block;
+   const independent=root.querySelector('.black-cue-card[data-motion-cue="'+cue.index+'"]');
+   if(independent&&!independent.closest('[hidden]'))return independent;
    const group=block.closest('.cue-group');
    return group?.querySelector('[data-motion-cue="'+cue.index+'"]')||group||block;
   }
@@ -73,7 +75,7 @@ export default function CueSpotlight({readerRef,enabled,speed,cue}){
    if(y===null){hideMarker();return}
    head.hidden=false;
    const old=previous.current,key=motionKey(cue),changed=old?.key!==key;
-   head.style.top=y+'px';overlay.dataset.target=cue.blockId;
+   head.style.top=y+'px';overlay.dataset.target=card.id?.startsWith('black-cue-')?card.id:cue.blockId;
    if(changed){
     cancel(head);
     if(!reduce.matches){
