@@ -3,6 +3,7 @@ import {readFile,writeFile,mkdir,readdir,rename,stat,unlink} from 'node:fs/promi
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
+import {imageLayout,withImageDraft} from '../src/contextual-style.mjs';
 import {assetPattern,imageType,MAX_IMAGE_BYTES} from '../src/image-assets.mjs';
 import {validatePackage,openingPlayback,playback,viewFor} from '../src/model.mjs';
 import {demo} from '../src/demo.mjs';
@@ -30,7 +31,7 @@ async function loadStyle(id){const embedded=readPerformance(versions.get(id));if
 const settings=()=>readSettings(captionSettings,captionFont,captionScale);
 let liveCaptionDraft=null;const closedCaptionTokens=new Set();
 function closeCaptionToken(token){if(!token)return;closedCaptionTokens.add(token);if(closedCaptionTokens.size>128)closedCaptionTokens.delete(closedCaptionTokens.values().next().value)}
-const renderSettings=()=>liveCaptionDraft?{...settings(),style:liveCaptionDraft.style}:settings();
+const renderSettings=()=>liveCaptionDraft?.style?{...settings(),style:liveCaptionDraft.style}:settings();
 function clearLiveCaptionDraft(token=null){
  if(token&&liveCaptionDraft&&liveCaptionDraft.token!==token)return false;
  if(token||liveCaptionDraft)closeCaptionToken(token??liveCaptionDraft.token);
@@ -58,8 +59,8 @@ async function persistWorking(candidate,style=settings(),widths=captionWidths,la
  return next;
 }
 function assertWorking(id){if(workingErrors.has(id))throw Error('편집 대본 읽기 실패. 기존 파일을 보존했습니다: '+workingErrors.get(id))}
-const snapshot=()=>({revision:++revision,deck,state,active,captionScale:settings().style.scale,captionFont:settings().style.font,captionSettings,captionWidths,liveCaptionStyle:liveCaptionDraft?.style??null,versions:[...versions].map(([id,d])=>({id,title:d.title,revision:d.revision,count:d.frames.length})),output:{open:localOnly||!!audience&&!audience.isDestroyed(),localOnly,ready,displayId,ack,error:outputError,testing,testView:testing?output().view:null}});
-const output=()=>({sequence:state.sequence,captionScale:renderSettings().style.scale,captionFont:renderSettings().style.font,typography:effectiveStyle(renderSettings(),testing?null:deck.frames[state.index]),ratios:testing?null:cueWidths(captionWidths,deck.frames[state.index]),view:testing?testView(displays().find(d=>d.id===displayId)??{label:'Display',width:0,height:0}):viewFor(deck,state)});
+const snapshot=()=>({revision:++revision,deck,state,active,captionScale:settings().style.scale,captionFont:settings().style.font,captionSettings,captionWidths,liveCaptionStyle:liveCaptionDraft?.style??null,liveImageDraft:liveCaptionDraft?.image?{frameId:liveCaptionDraft.frameId,image:liveCaptionDraft.image}:null,versions:[...versions].map(([id,d])=>({id,title:d.title,revision:d.revision,count:d.frames.length})),output:{open:localOnly||!!audience&&!audience.isDestroyed(),localOnly,ready,displayId,ack,error:outputError,testing,testView:testing?output().view:null}});
+const output=()=>({sequence:state.sequence,captionScale:renderSettings().style.scale,captionFont:renderSettings().style.font,typography:effectiveStyle(renderSettings(),testing?null:deck.frames[state.index]),ratios:testing?null:cueWidths(captionWidths,deck.frames[state.index]),view:testing?testView(displays().find(d=>d.id===displayId)??{label:'Display',width:0,height:0}):withImageDraft(viewFor(deck,state),deck.frames[state.index]?.id,liveCaptionDraft)});
 const notify=()=>{if(operator&&!operator.isDestroyed())operator.webContents.send('deck:state-update',snapshot())};
 function validPlacement(w){
  const d=screen.getAllDisplays().find(d=>d.id===displayId);
@@ -143,6 +144,23 @@ function register(){
    await persistWorking(deck,{...settings(),style:{...settings().style,font:value}});state=advanceStyleSequence(state);sendOutput();notify();return snapshot();
   }finally{scaleChanging=false}
  });
+ function imageTarget(expected,frameId){if(expected!==active||changingDeck||scaleChanging||widthChanging||testing||viewFor(deck,state).kind!=='image'||deck.frames[state.index]?.id!==frameId)throw Error('현재 이미지 큐 또는 송출 상태가 변경되었습니다.');return deck.frames[state.index]}
+ ipcMain.handle('deck:image-layout-preview',(e,expected,token,frameId,values)=>{
+  requireOperator(e);if(typeof token!=='string'||!/^[a-zA-Z0-9-]{8,100}$/.test(token)||expected!==active)throw Error('이미지 편집 세션 오류');
+  if(values===null){closeCaptionToken(token);if(clearLiveCaptionDraft(token)&&outputActive()&&started)publishCaptionStyle();return true}
+  if(closedCaptionTokens.has(token))return false;
+  const frame=imageTarget(expected,frameId);
+  if(!outputActive()||!started||liveCaptionDraft&&liveCaptionDraft.token!==token||!liveCaptionDraft&&audience&&!ready)throw Error('관객 화면 연결을 확인하세요.');
+  liveCaptionDraft={token,frameId,image:imageLayout(frame,values)};publishCaptionStyle();return true
+ });
+ ipcMain.handle('deck:image-layout-save',async(e,expected,token,frameId,values)=>{
+  requireOperator(e);const frame=imageTarget(expected,frameId);
+  if(outputActive()&&(!token||!started||closedCaptionTokens.has(token)||liveCaptionDraft&&liveCaptionDraft.token!==token||audience&&!ready&&liveCaptionDraft?.token!==token))throw Error('이미지 편집 세션이 종료되었습니다.');
+  if(!outputActive()&&token)throw Error('관객 화면 연결이 종료되었습니다.');
+  const image=imageLayout(frame,values);
+  const candidate=applyShowEdit(deck,{action:'convert-cue',frameId,expectedEditCount:deck.operatorEditCount??0,operatorCue:{category:'image',image}});
+  scaleChanging=true;try{await persistWorking(candidate,settings(),captionWidths,'이미지 배치 조절');if(token)clearLiveCaptionDraft(token);publishCaptionStyle();return snapshot()}finally{scaleChanging=false}
+ });
  ipcMain.handle('deck:caption-style-preview',(e,expected,token,value)=>{
   requireOperator(e);
   if(typeof token!=='string'||!/^[a-zA-Z0-9-]{8,100}$/.test(token)||expected!==active)throw Error('라이브 스타일 세션 또는 대본이 변경되었습니다.');
@@ -174,7 +192,7 @@ function register(){
   try{const next=updateWidths(captionWidths,frame,value);await persistWorking(deck,settings(),next,'CUE '+String(index+1).padStart(3,'0')+' · 열 너비');notify();return snapshot()}finally{widthChanging=false}
  });
  ipcMain.handle('deck:test-output',(e,enabled)=>{requireOperator(e);if(!audience||!started||!ready)throw new Error('관객 화면 연결 확인 후 테스트하세요');testing=enabled===true;state=playback(state,{type:'BLACK'},deck.frames.length);sendOutput();notify();return snapshot()});
- ipcMain.handle('deck:command',(e,action)=>{requireOperator(e);if(!action||!['GO','PREV','BLACK','RESTORE','HOLD','OPENING'].includes(action.type))throw new Error('지원하지 않는 명령');if(action.type!=='BLACK')assertWorking(active);if((changingDeck||widthChanging||scaleChanging)&&action.type!=='BLACK')throw Error('열 너비 저장 중입니다.');if(testing&&action.type!=='BLACK')throw new Error('화면 테스트를 종료한 후 송출하세요');if(action.type!=='BLACK'&&audience&&!ready)throw new Error('관객 화면 준비 확인 대기');if(action.type==='BLACK')testing=false;state=playback(state,action,deck.frames.length);sendOutput();notify();return snapshot()});
+ ipcMain.handle('deck:command',(e,action)=>{requireOperator(e);if(!action||!['GO','PREV','BLACK','RESTORE','HOLD','OPENING'].includes(action.type))throw new Error('지원하지 않는 명령');if(action.type!=='BLACK')assertWorking(active);if((changingDeck||widthChanging||scaleChanging)&&action.type!=='BLACK')throw Error('열 너비 저장 중입니다.');if(testing&&action.type!=='BLACK')throw new Error('화면 테스트를 종료한 후 송출하세요');if(action.type!=='BLACK'&&audience&&!ready)throw new Error('관객 화면 준비 확인 대기');if(liveCaptionDraft?.image)clearLiveCaptionDraft();if(action.type==='BLACK')testing=false;state=playback(state,action,deck.frames.length);sendOutput();notify();return snapshot()});
  ipcMain.handle('deck:import',async e=>{requireOperator(e);if(outputActive()||changingDeck)throw new Error('공연 종료 및 기존 작업 완료 후 대본을 불러오세요');changingDeck=true;try{const res=await dialog.showOpenDialog(operator,{properties:['openFile'],filters:[{name:'Cue Deck JSON',extensions:['json']}]});if(res.canceled)return snapshot();const file=res.filePaths[0];if((await stat(file)).size>20*1024*1024)throw new Error('20MB 초과');const raw=await readFile(file,'utf8');const parsed=validatePackage(JSON.parse(raw));readPerformance(parsed);readHistory(parsed);validateNumberTitles(parsed);if(outputActive())throw new Error('공연 중에는 대본 변경 불가');const id=createHash('sha256').update(raw).digest('hex');await writeFile(path.join(dataDir(),id+'.json'),raw,{flag:'wx'}).catch(err=>{if(err.code!=='EEXIST')throw err});if(!versions.has(id))versions.set(id,await readWorking(id,parsed));notify();return snapshot()}finally{changingDeck=false}});
  ipcMain.handle('deck:edit-cue',async(e,expected,patch)=>{
   requireOperator(e);if(outputActive()||changingDeck||scaleChanging||widthChanging||active!==expected)throw Error('공연 종료 후 현재 대본을 다시 확인하세요.');
