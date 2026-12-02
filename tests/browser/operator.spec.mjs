@@ -748,3 +748,11 @@ test('unified cue editor offers one save and converts a cue without changing its
  await page.locator('#block-b4').getByRole('button',{name:'큐 003 직접 송출'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','black');await expect(page.locator('.live-label')).toContainText('003 / 9');
  await page.keyboard.press('e');await expect(page.getByRole('textbox',{name:'오류 메모'})).toBeFocused();await page.keyboard.press('Escape');
 });
+
+test('unified editor saves width alone and preserves cue position',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ await page.locator('#block-b5').getByRole('button',{name:'큐 004 수정'}).click();const dlg=page.getByRole('dialog',{name:'자막 편집'});
+ await dlg.getByRole('slider',{name:'좌우 자막 너비'}).fill('65');await dlg.getByRole('button',{name:'저장',exact:true}).click();await expect(dlg).toHaveCount(0);
+ await page.locator('#block-b5 .block-text').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-ratios','65:35');await expect(page.locator('.live-label')).toContainText('004 / 9');
+ await page.reload();await page.locator('#block-b5 .block-text').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-ratios','65:35');
+});

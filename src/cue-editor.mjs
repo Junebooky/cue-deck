@@ -1,5 +1,5 @@
 import {insertAtPosition,insertionLabels} from './cue-insertion.mjs';
-import {setOperatorCue} from './universal-cue.mjs';
+import {setOperatorCue,effectiveFrame} from './universal-cue.mjs';
 import {validatePackage} from './model.mjs';
 import {buildCueGroups} from './cue-groups.mjs';
 import {readPerformance} from './performance-data.mjs';
@@ -59,7 +59,7 @@ export function editCueRevision(deck,patch){
   }
  }
  const unchanged=JSON.stringify({kind,columns,trigger,ids})===JSON.stringify({kind:original.kind,columns:original.columns,trigger:original.trigger,ids:own});
- if(unchanged)throw Error('변경된 내용이 없습니다.');
+ if(unchanged&&!Object.hasOwn(patch,'ratios'))throw Error('변경된 내용이 없습니다.');
  const edited={...original,kind,columns,trigger,blockId:ids[0],sourceBlockIds:[...ids],operatorEdited:true};
  const next=structuredClone(deck);
  next.frames[index]=edited;
@@ -74,6 +74,16 @@ export function freeCueAnchors(deck){
  return deck.blocks.filter(b=>!occupied.has(b.id));
 }
 export function applyShowEdit(deck,patch){
+ const next=applyShowEditBase(deck,patch);
+ if(![undefined,'edit-cue','convert-cue'].includes(patch.action)||!Object.hasOwn(patch,'ratios'))return next;
+ if(!next.performanceSettings)throw Error('공연 설정이 없습니다.');
+ const frame=effectiveFrame(next.frames.find(f=>f.id===patch.frameId));
+ if(patch.ratios!==null&&(!frame||frame.kind!=='overlap'||!validWidths(patch.ratios,frame.columns.length)))throw Error('동시 가창 열 비율 오류');
+ const captionWidths={...next.performanceSettings.captionWidths};
+ if(patch.ratios===null)delete captionWidths[patch.frameId];else Object.defineProperty(captionWidths,patch.frameId,{value:[...patch.ratios],enumerable:true,writable:true,configurable:true});
+ return validatePackage({...next,performanceSettings:{...next.performanceSettings,captionWidths}});
+}
+function applyShowEditBase(deck,patch){
  assertEditBase(deck,patch);
  if(patch.action==='undo'||patch.action==='redo')return restoreShowChange(deck,patch.action);
  if(patch.action==='insert-at')return validatePackage({...insertAtPosition(deck,patch),operatorEditCount:editCount(deck)+1});
