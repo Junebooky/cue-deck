@@ -1,3 +1,4 @@
+import {effectiveFrame,categoryLabels} from './universal-cue.mjs';
 // The operator's reading order is independent of the immutable audience cue list.
 export function buildReaderSteps(deck){
  const anchors=new Map();
@@ -35,7 +36,10 @@ export function directReadingTarget(reader,blockId){
 export function readerOutputHint(deck,target){
  if(!target)return {kind:'end',label:'종료'};
  const block=deck.blocks.find(b=>b.id===target.blockId);
- const frame=target.kind==='cue'?deck.frames[target.index]:null;
+ const original=target.kind==='cue'?deck.frames[target.index]:null;
+ const frame=effectiveFrame(original);
+ if(frame?.kind==='image')return {kind:'image',label:'이미지'};
+ if(original?.operatorCue&&frame?.kind==='black'){const c=original.operatorCue.category;return {kind:'black',label:c==='black'?'BLACK':'BLACK · '+categoryLabels[c],...(c==='black'?{}:{source:categoryLabels[c]})}}
  if(target.kind==='hold'||frame?.kind==='black'){
   const source=block?.kind==='dialogue'?'드라마':block?.kind==='nar'?'NAR':null;
   return {kind:'black',label:source?'BLACK · '+source:'BLACK',source};

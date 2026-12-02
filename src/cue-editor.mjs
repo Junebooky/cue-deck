@@ -1,3 +1,4 @@
+import {setOperatorCue} from './universal-cue.mjs';
 import {validatePackage} from './model.mjs';
 import {buildCueGroups} from './cue-groups.mjs';
 import {readPerformance} from './performance-data.mjs';
@@ -74,6 +75,19 @@ export function freeCueAnchors(deck){
 export function applyShowEdit(deck,patch){
  assertEditBase(deck,patch);
  if(patch.action==='undo'||patch.action==='redo')return restoreShowChange(deck,patch.action);
+ if(patch.action==='convert-cue'){
+  const index=deck.frames.findIndex(f=>f.id===patch.frameId);if(index<0)throw Error('큐를 찾을 수 없습니다.');
+  const frame=deck.frames[index],source=deck.blocks.find(b=>b.id===frame.blockId);
+  const frames=[...deck.frames];frames[index]=setOperatorCue(frame,patch.operatorCue,source);
+  return validatePackage({...deck,frames,operatorEditCount:editCount(deck)+1});
+ }
+ if(patch.action==='add-cue'&&patch.operatorCue!==undefined){
+  const {operatorCue,...legacy}=patch;
+  const next=applyShowEdit(deck,{...legacy,kind:'black',columns:[],ratios:null});
+  const index=next.frames.findIndex(f=>f.id===patch.frameId),frame=next.frames[index];
+  next.frames[index]=setOperatorCue(frame,operatorCue,next.blocks.find(b=>b.id===frame.blockId));
+  return validatePackage(next);
+ }
  if(patch.action==='rename-number'){
   const number=buildNumbers(deck).find(n=>n.key===patch.key);if(!number)throw Error('넘버를 찾을 수 없습니다.');
   const title=typeof patch.title==='string'?patch.title.trim():'';
@@ -135,6 +149,7 @@ export function applyShowEdit(deck,patch){
 }
 export function showEditLabel(deck,patch){
  const n=deck.frames.findIndex(f=>f.id===patch.frameId),cue=n<0?'': 'CUE '+String(n+1).padStart(3,'0')+' · ';
+ if(patch.action==='convert-cue')return cue+'카테고리 변경';
  if(patch.action==='delete-cue')return cue+'큐 삭제';
  if(patch.action==='add-cue'){
   if(patch.kind==='black'&&patch.afterFrameId){

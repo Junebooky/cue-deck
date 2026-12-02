@@ -1,3 +1,4 @@
+import {effectiveFrame,validateOperatorCue} from './universal-cue.mjs';
 import {validateCueGroups} from './cue-groups.mjs';
 // One validated package is the unit of revision. IDs are not display numbers.
 export function validatePackage(p) {
@@ -21,6 +22,7 @@ export function validatePackage(p) {
     const i=p.blocks.findIndex(b=>b.id===f.blockId);
     if(!blocks.has(f.blockId)||i<last||!['solo','overlap','place','black'].includes(f.kind)||!str(f.trigger))fail('큐 연결 또는 순서 오류: '+f.id);
     last=i;
+    validateOperatorCue(f);
     if(f.operatorInserted!==undefined&&(f.operatorInserted!==true||f.operatorEdited!==true||!/^operator-[a-zA-Z0-9-]{8,100}$/.test(f.id)||!['solo','overlap','black'].includes(f.kind)||!Array.isArray(f.sourceBlockIds)||f.sourceBlockIds.length!==1||f.sourceBlockIds[0]!==f.blockId||blocks.has('operator-view:'+f.id)))fail('추가 큐 위치 오류: '+f.id);
     if(!Array.isArray(f.columns))fail('columns 필요');
     const n=f.columns.length;
@@ -55,4 +57,4 @@ export function playback(state,action,count){
     default:return state;
   }
 }
-export function viewFor(deck,state){if(state.opening&&!state.blackout)return {kind:'opening',columns:[]};const f=deck.frames[state.index];return state.blackout||!f||f.kind==='black'?{kind:'black',columns:[]}:{kind:f.kind,columns:f.columns}}
+export function viewFor(deck,state){if(state.opening&&!state.blackout)return {kind:'opening',columns:[]};const f=effectiveFrame(deck.frames[state.index]);return state.blackout||!f||f.kind==='black'?{kind:'black',columns:[]}:{kind:f.kind,columns:f.columns,...(f.kind==='image'?{image:f.image}:{})}}
