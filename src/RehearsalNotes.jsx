@@ -1,7 +1,7 @@
 import React,{useState} from 'react';
 import {NOTE_LABELS,elapsed,repeatCount,exportNotes} from './rehearsal.mjs';
 function download(text){const url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='cue-deck-rehearsal-notes.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-export default function RehearsalNotes({r,deck,active,onJump,onClose,canStart}){
+export default function RehearsalNotes({r,deck,active,onJump,onClose,canStart,onEdit,canEdit}){
  const [session,setSession]=useState(r.sessionId||'all'),[kind,setKind]=useState('all'),[actor,setActor]=useState('all'),[scene,setScene]=useState('all'),[status,setStatus]=useState('all'),[copyStatus,setCopyStatus]=useState('');
  const all=r.log.notes.filter(n=>n.productionId===deck.productionId);
  const sessions=r.log.sessions.filter(s=>s.productionId===deck.productionId);
@@ -18,7 +18,7 @@ export default function RehearsalNotes({r,deck,active,onJump,onClose,canStart}){
  <div className="rehearsal-actions"><button disabled={!notes.length} onClick={()=>download(exportNotes(notes,sessions))}>CSV 내보내기</button><button disabled={!notes.length} onClick={async()=>{try{await navigator.clipboard.writeText(notes.map(n=>[NOTE_LABELS[n.kind],n.scene,n.actors.join(' / '),n.original,n.actual,n.memo,n.resolved?'확인 완료':'미해결'].join(' | ')).join('\n'));setCopyStatus('복사 완료')}catch{setCopyStatus('복사 실패 · CSV를 이용하세요')}}}>텍스트 복사</button><span role="status">{copyStatus}</span></div>
  <div className="note-list">{notes.length?notes.map(n=><article className="note-item" key={n.id}>
  <div className="note-meta"><b>⚑ {NOTE_LABELS[n.kind]}</b><span>{n.scene} · {n.actors.join(' / ')} · {n.revision}</span><span>{n.events.length}회 · 동일 버전 누적 {repeatCount(r.log,n)}회</span></div>
- <div className="note-meta"><span>{n.cueNumber?'CUE '+String(n.cueNumber).padStart(3,'0'):'READ'} · {elapsed(n.events[0].elapsedMs)}</span><button disabled={n.active!==active||!deck.blocks.some(b=>b.id===n.blockId)} onClick={()=>onJump(n.blockId,n.cueId)}>원본 위치</button></div>
+ <div className="note-meta"><span>{n.cueNumber?'CUE '+String(n.cueNumber).padStart(3,'0'):'READ'} · {elapsed(n.events[0].elapsedMs)}</span><button disabled={n.active!==active||!deck.blocks.some(b=>b.id===n.blockId)} onClick={()=>onJump(n.blockId,n.cueId)}>원본 위치</button><button disabled={!canEdit||n.active!==active||!deck.frames.some(f=>f.id===n.cueId)} onClick={()=>onEdit(n.cueId)}>큐 수정</button></div>
  <div className="note-original">{n.source.map(b=><div key={b.id}><small>{b.actor}</small>{b.cells?<div className="review-cells" style={{gridTemplateColumns:'repeat('+b.cells.length+', minmax(0,1fr))'}}>{b.cells.map((c,i)=><span key={i}>{c||'빈 칸'}</span>)}</div>:<div>{b.text}</div>}</div>)}</div>
  <label>오류 상세 (배우·줄 지정)<input key={n.id+'detail'} defaultValue={n.detail} onBlur={e=>r.edit(n.id,{detail:e.target.value})} placeholder="예: 두 번째 줄, 코러스"/></label>
  <label>실제 발화<textarea key={n.id+'actual'} defaultValue={n.actual} onBlur={e=>r.edit(n.id,{actual:e.target.value})} rows={2}/></label>
