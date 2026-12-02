@@ -24,7 +24,7 @@ export default function CueSpotlight({readerRef,enabled,speed,effects,cue}){
   }
   function sync(){
    if(disposed)return;
-   const card=target(),parent=overlay.offsetParent;
+   const card=target(),parent=root.parentElement;
    if(!card||!parent){hide();return}
    const r=root.getBoundingClientRect(),p=parent.getBoundingClientRect(),c=card.getBoundingClientRect();
    const y=spotlightPosition(r,c);
