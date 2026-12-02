@@ -1,4 +1,6 @@
 import UniversalCueControls from './UniversalCueControls.jsx';
+import ActorPicker from './ActorPicker.jsx';
+import {castNames} from './cast-list.mjs';
 import React,{useMemo,useState} from 'react';
 import {editableCueAnchors,editCount} from './cue-editor.mjs';
 import OperatorCaption from './OperatorCaption.jsx';
@@ -34,14 +36,14 @@ export default function CueEditor({deck,frameId,settings,widths,busy,error,onSav
   if(kind==='overlap'&&active.some(c=>!c.actor.trim())){setLocalError('동시 가창 배우 이름을 입력하세요.');return}
   onSave({frameId,expectedEditCount:editCount(deck),trigger,columns:active.length?rows:[],sourceBlockIds:consecutive.slice(0,count).map(b=>b.id)});
  };
- const categoryControls=frame.kind!=='place'&&<UniversalCueControls frame={frame} source={deck.blocks.find(b=>b.id===frame.blockId)} busy={busy} onSave={operatorCue=>onSave({action:'convert-cue',frameId,operatorCue,expectedEditCount:editCount(deck)})}/>;
+ const categoryControls=frame.kind!=='place'&&<UniversalCueControls actors={castNames(deck)} frame={frame} source={deck.blocks.find(b=>b.id===frame.blockId)} busy={busy} onSave={operatorCue=>onSave({action:'convert-cue',frameId,operatorCue,expectedEditCount:editCount(deck)})}/>;
  if(frame.operatorCue)return <div className="cue-editor"><div className="note-meta"><b>CUE {String(index+1).padStart(3,'0')}</b><span>원본 대본 보존</span></div>{categoryControls}{error&&<p role="alert">{error}</p>}<div className="review-actions"><button className="danger" disabled={busy||deck.frames.length<=1} onClick={onDelete}>큐 삭제</button><button disabled={busy} onClick={onClose}>취소</button></div></div>;
  return <div className="cue-editor">
  {categoryControls}
   <div className="note-meta"><b>CUE {String(index+1).padStart(3,'0')}</b><span>현재 대본에 저장 · 원본 보존</span></div>
   <div className="cue-editor-preview"><div><small>현재 자막</small><OperatorCaption view={frame} exact scale={settings.style.scale} font={settings.style.font} ratios={cueWidths(widths,frame)} typography={effectiveStyle(settings,frame)}/></div><div><small>수정 후 자막</small><OperatorCaption view={preview} exact scale={settings.style.scale} font={settings.style.font} ratios={cueWidths(widths,preview)} typography={effectiveStyle(settings,preview)}/></div></div>
   {(frame.kind!=='black'||frame.operatorInserted)&&<><div className="note-meta"><b>자막 내용 / 줄바꿈</b>{isLyric&&<button disabled={busy||columns.length>=3} onClick={()=>setColumns(old=>[...old,{actor:'',text:''}])}>+ 가창 열</button>}</div><div className="cue-editor-columns">{columns.map((c,i)=><div key={i}>
-   <label>배우 {i+1}<input value={c.actor} disabled={busy} onChange={e=>edit(i,{actor:e.target.value})}/></label>
+   <ActorPicker label={'배우 '+(i+1)} value={c.actor} options={castNames(deck)} disabled={busy} onChange={actor=>edit(i,{actor})}/>
    <label>가사 {i+1}<textarea aria-label={'가사 '+(i+1)} rows={4} disabled={busy} value={c.text} onChange={e=>edit(i,{text:e.target.value})}/></label>
    {isLyric&&columns.length>1&&<button disabled={busy} onClick={()=>setColumns(old=>old.filter((_,j)=>i!==j))}>이 열 제거</button>}
   </div>)}</div><small className="muted">줄바꿈은 Enter · 한 열만 남으면 일반 자막 · 두 열 이상은 분할 표시 · 내용을 모두 지우면 BLACK</small></>}

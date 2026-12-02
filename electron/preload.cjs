@@ -1,6 +1,8 @@
 const {contextBridge,ipcRenderer}=require('electron');
 const listen=(channel,fn)=>{const handler=(_e,value)=>fn(value);ipcRenderer.on(channel,handler);return()=>ipcRenderer.removeListener(channel,handler)};
 contextBridge.exposeInMainWorld('deckAPI',{
+  saveImageAsset:bytes=>ipcRenderer.invoke('deck:save-image-asset',bytes),
+  readImageAsset:path=>ipcRenderer.invoke('deck:read-image-asset',path),
   state:()=>ipcRenderer.invoke('deck:state'),
   command:(action)=>ipcRenderer.invoke('deck:command',action),
   displays:()=>ipcRenderer.invoke('deck:displays'),

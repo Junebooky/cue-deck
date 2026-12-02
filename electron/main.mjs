@@ -3,6 +3,7 @@ import {readFile,writeFile,mkdir,readdir,rename,stat,unlink} from 'node:fs/promi
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
+import {assetPattern,imageType,MAX_IMAGE_BYTES} from '../src/image-assets.mjs';
 import {validatePackage,openingPlayback,playback,viewFor} from '../src/model.mjs';
 import {demo} from '../src/demo.mjs';
 import {applyShowEdit,showEditLabel,readWorkingDeck} from '../src/cue-editor.mjs';
@@ -86,6 +87,9 @@ function stopOutput(message=''){clearLiveCaptionDraft();clearTimeout(ackTimer);c
 async function loadVersions(){await mkdir(dataDir(),{recursive:true});for(const file of await readdir(dataDir())){if(!/^[a-f0-9]{64}\.json$/.test(file))continue;try{const raw=await readFile(path.join(dataDir(),file),'utf8');if(createHash('sha256').update(raw).digest('hex')!==file.slice(0,-5))continue;versions.set(file.slice(0,-5),validatePackage(JSON.parse(raw)))}catch{}}for(const [id,base] of versions)versions.set(id,await readWorking(id,base));try{const saved=(await readFile(path.join(dataDir(),'active'),'utf8')).trim();if(versions.has(saved))active=saved}catch{}deck=versions.get(active)}
 async function persistActive(id){const temp=path.join(dataDir(),'active.tmp');await writeFile(temp,id,'utf8');await rename(temp,path.join(dataDir(),'active'))}
 function register(){
+ const assetDir=()=>path.join(app.getPath('userData'),'image-assets');
+ ipcMain.handle('deck:save-image-asset',async(e,bytes)=>{requireOperator(e);if(outputActive()||changingDeck)throw Error('공연 종료 후 이미지 추가가 가능합니다.');const type=imageType(bytes),data=Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength),name='uploaded-'+createHash('sha256').update(data).digest('hex')+'.'+type.ext;await mkdir(assetDir(),{recursive:true});await writeFile(path.join(assetDir(),name),data,{flag:'wx'}).catch(err=>{if(err.code!=='EEXIST')throw err});return 'image/'+name});
+ ipcMain.handle('deck:read-image-asset',async(e,asset)=>{if(e.sender!==operator?.webContents)requireAudience(e);if(typeof asset!=='string'||!assetPattern.test(asset))throw Error('이미지 경로 오류');const file=path.join(assetDir(),asset.slice(6));if((await stat(file)).size>MAX_IMAGE_BYTES)throw Error('이미지 용량 초과');const bytes=await readFile(file);imageType(bytes);return new Uint8Array(bytes)});
  ipcMain.handle('deck:state',e=>{requireOperator(e);return snapshot()});
  ipcMain.handle('deck:displays',e=>{requireOperator(e);return displays()});
  ipcMain.handle('deck:output-state',e=>{requireAudience(e);return output()});

@@ -633,7 +633,7 @@ test('audience applies live size, position and rollback without changing cue tex
 test('all script card types use only gutter insertion, preserving edit and cue controls',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  const script=page.locator('.script-scroll');
- for(const kind of ['heading','place','lyric','dialogue','nar']){
+ for(const kind of ['place','lyric','dialogue','nar']){
   const cards=script.locator('.block.'+kind);expect(await cards.count()).toBeGreaterThan(0);
   await expect(cards.locator('button.drama-add,button.cue-insert-add,button.cue-black-add')).toHaveCount(0);
   await expect(cards.getByRole('button',{name:/^(\+\s*드라마|드라마 추가 )/})).toHaveCount(0);
@@ -654,4 +654,18 @@ test('inserted image card has a centered real thumbnail rather than a path',asyn
  expect(await thumb.evaluate(el=>{const a=el.getBoundingClientRect(),b=el.closest('.block-text').getBoundingClientRect();return Math.abs((a.left+a.right-b.left-b.right)/2)})).toBeLessThan(2);
  await card.locator('.cue-tag').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','image');
  await page.reload();await expect(page.locator('.inserted-cue .script-image-preview img')).toBeVisible();
+});
+
+test('opening is a selectable script image without an additional numbered cue',async({page})=>{
+ await page.goto('/');const card=page.getByRole('article',{name:'오프닝 이미지 카드'});await expect(card).toBeVisible();await expect(card.locator('img')).toHaveAttribute('src',/transparent\.webp$/);await go(page).click();await card.getByRole('button',{name:'오프닝 화면 송출'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');await expect(page.locator('.live-label')).toContainText('/ 9');
+});
+test('cast dropdown selects authored names for subtitle and drama',async({page})=>{
+ await page.goto('/');await page.locator('#block-b4 .insert-plus').click();await page.getByRole('menuitem',{name:'자막',exact:true}).click();const dlg=page.getByRole('dialog',{name:'큐 추가'});await dlg.getByRole('button',{name:'배우 목록 열기'}).click();await dlg.getByRole('option',{name:'배우 A',exact:true}).click();await expect(dlg.getByRole('combobox',{name:'배우',exact:true})).toHaveValue('배우 A');await dlg.getByLabel('추가 가사').fill('새 자막');await dlg.getByRole('button',{name:'추가',exact:true}).click();await expect(page.locator('.inserted-cue')).toContainText('배우 A');
+ await page.locator('#block-b3 .insert-plus').click();await page.getByRole('menuitem',{name:'드라마',exact:true}).click();await dlg.getByRole('button',{name:'배우 목록 열기'}).click();await dlg.getByRole('option',{name:'배우 B',exact:true}).click();await dlg.getByLabel('대사',{exact:true}).fill('새 대사');await dlg.getByRole('button',{name:'추가',exact:true}).click();await expect(page.locator('.inserted-cue').filter({hasText:'새 대사'})).toBeVisible();
+});
+test('uploaded PNG remains available after reload and direct PROGRAM playback',async({page})=>{
+ await page.goto('/');await page.locator('#block-b4 .insert-plus').click();await page.getByRole('menuitem',{name:'이미지',exact:true}).click();const dlg=page.getByRole('dialog',{name:'큐 추가'});
+ const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=32;const x=c.getContext('2d');x.fillStyle='white';x.fillRect(8,4,48,24);return c.toDataURL('image/png').split(',')[1]});
+ await dlg.getByLabel('이미지 파일 업로드').setInputFiles({name:'test-logo.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+ await expect(dlg.getByText('test-logo.png · 로컬 저장됨')).toBeVisible();await dlg.getByRole('button',{name:'추가',exact:true}).click();const card=page.locator('.inserted-cue').filter({has:page.locator('.script-image-preview')});await expect.poll(()=>card.locator('img').evaluate(e=>e.complete&&e.naturalWidth===64)).toBe(true);await page.reload();await expect.poll(()=>card.locator('img').evaluate(e=>e.complete&&e.naturalWidth===64)).toBe(true);await card.locator('.cue-tag').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','image');await expect.poll(()=>page.locator('.program-frame img').evaluate(e=>e.complete&&e.naturalWidth===64)).toBe(true);
 });

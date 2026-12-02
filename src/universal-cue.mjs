@@ -3,7 +3,7 @@ export const categories=['nar','dialogue','subtitle','black','image','place'];
 export const categoryLabels={nar:'NAR',dialogue:'드라마',subtitle:'자막',black:'BLACK',image:'이미지',place:'시간 · 장소'};
 export const defaultImage={path:'image/transparent.webp',fit:'contain',scale:100,x:0,y:0};
 export function validImage(v){
- return !!v&&typeof v.path==='string'&&/^image\/[\p{L}\p{N}_ .-]+\.(webp|png|jpe?g)$/iu.test(v.path)&&!v.path.includes('..')&&['contain','cover'].includes(v.fit)&&Number.isInteger(v.scale)&&v.scale>=10&&v.scale<=200&&[v.x,v.y].every(n=>Number.isInteger(n)&&n>=-100&&n<=100);
+ return !!v&&typeof v.path==='string'&&/^image\/[\p{L}\p{N}_ .-]+\.(webp|png|jpe?g)$/iu.test(v.path)&&!v.path.includes('..')&&(v.name===undefined||(typeof v.name==='string'&&v.name.length<=200))&&['contain','cover'].includes(v.fit)&&Number.isInteger(v.scale)&&v.scale>=10&&v.scale<=200&&[v.x,v.y].every(n=>Number.isInteger(n)&&n>=-100&&n<=100);
 }
 export function categoryOf(frame,source){
  return frame?.operatorCue?.category??(frame?.kind==='place'?'place':frame?.kind==='black'?(source?.kind==='nar'?'nar':source?.kind==='dialogue'?'dialogue':'black'):'subtitle');
