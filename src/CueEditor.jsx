@@ -1,58 +1,77 @@
-import UniversalCueControls from './UniversalCueControls.jsx';
 import ActorPicker from './ActorPicker.jsx';
+import ImageCueFields from './ImageCueFields.jsx';
 import {castNames} from './cast-list.mjs';
 import React,{useMemo,useState} from 'react';
 import {editableCueAnchors,editCount} from './cue-editor.mjs';
+import {categories,categoryOf,categoryLabels,defaultImage,effectiveFrame,setOperatorCue} from './universal-cue.mjs';
+import {loadCueImage} from './CueImage.jsx';
 import OperatorCaption from './OperatorCaption.jsx';
 import {cueWidths} from './caption-widths.mjs';
 import {effectiveStyle} from './caption-style.mjs';
 
+const symbols={subtitle:'♫',dialogue:'▤',nar:'◉',black:'■',image:'▧',place:'⌖'};
+const order=['subtitle','dialogue','nar','black','image','place'];
 export default function CueEditor({deck,frameId,settings,widths,busy,error,onSave,onDelete,onClose}){
- const frame=deck.frames.find(f=>f.id===frameId);
- const index=deck.frames.indexOf(frame);
+ const frame=deck.frames.find(f=>f.id===frameId),index=deck.frames.indexOf(frame);
+ const source=deck.blocks.find(b=>b.id===frame.blockId);
  const {own,anchors,positions}=useMemo(()=>editableCueAnchors(deck,frameId),[deck,frameId]);
- const [start,setStart]=useState(own[0]),[count,setCount]=useState(own.length);
- const [trigger,setTrigger]=useState(frame.trigger);
- const [columns,setColumns]=useState(()=>frame.columns.length?frame.columns.map(c=>({actor:c.actor,text:c.lines.join('\n')})):frame.operatorInserted?[{actor:'',text:''}]:[]);
- const [localError,setLocalError]=useState('');
+ const originalCategory=categoryOf(frame,source);
+ const originalView=effectiveFrame(frame);
+ const sourceText=frame.operatorCue?.text??source?.text??frame.trigger;
+ const sourceActor=frame.operatorCue?.actor??source?.actor??'';
+ const [category,setCategory]=useState(originalCategory),[text,setText]=useState(sourceText),[actor,setActor]=useState(sourceActor);
+ const [start,setStart]=useState(own[0]),[count,setCount]=useState(own.length),[trigger,setTrigger]=useState(frame.trigger);
+ const [columns,setColumns]=useState(()=>{const saved=frame.operatorCue?.columns??frame.columns;return saved.length?saved.map(c=>({actor:c.actor,text:c.lines.join('\n')})):[{actor:sourceActor,text:originalCategory==='black'?'':sourceText}]});
+ const [place,setPlace]=useState(()=>originalCategory==='place'?originalView.columns[0]?.lines.join('\n')??'':sourceText);
+ const [image,setImage]=useState(frame.operatorCue?.image??{...defaultImage});
+ const [localError,setLocalError]=useState(''),[checking,setChecking]=useState(false),[uploading,setUploading]=useState(false);
+ const disabled=busy||checking||uploading;
+ const actors=castNames(deck),anchorMap=new Map(anchors.map(b=>[b.id,b])),consecutive=[];
+ for(let i=positions.get(start);Number.isInteger(i)&&i<deck.blocks.length&&consecutive.length<30;i++){const b=deck.blocks[i];if(!anchorMap.has(b.id))break;consecutive.push(b)}
+ let lyricLimit=0;for(const b of consecutive){if(b.kind!=='lyric')break;lyricLimit++}
  const isLyric=frame.operatorInserted||['solo','overlap'].includes(frame.kind);
- const anchorMap=new Map(anchors.map(b=>[b.id,b]));
- const consecutive=[];
- for(let i=positions.get(start);Number.isInteger(i)&&i<deck.blocks.length&&consecutive.length<30;i++){
-  const b=deck.blocks[i];if(!anchorMap.has(b.id))break;consecutive.push(b);
- }
- let lyricLimit=0;
- for(const b of consecutive){if(b.kind!=='lyric')break;lyricLimit++}
  const limit=isLyric?consecutive.length:frame.kind==='black'?Math.max(Math.min(1,consecutive.length),lyricLimit):Math.min(1,consecutive.length);
- const rows=columns.map(c=>({actor:c.actor,lines:c.text.split('\n')}));
+ const nativePath=!frame.operatorCue&&category===originalCategory&&(!['dialogue','nar'].includes(category)||(text===sourceText&&actor===sourceActor));
+ const canMove=!frame.operatorInserted&&nativePath;
+ const rows=(category==='place'?[{actor:originalView.columns[0]?.actor??'',text:place}]:columns).map(c=>({actor:c.actor,lines:c.text.split(/\r?\n/)}));
  const active=rows.filter(c=>c.lines.some(l=>l.trim()));
- const kind=frame.kind==='black'&&!frame.operatorInserted||!active.length?'black':frame.kind==='place'?'place':active.length>1?'overlap':'solo';
  const n=Math.max(1,...active.map(c=>c.lines.length));
- const preview=active.length?{id:frame.id,kind,columns:active.map(c=>({...c,lines:kind==='solo'?c.lines.filter(l=>l.trim()):[...c.lines,...Array(n-c.lines.length).fill('')]}))}:{kind:'black',columns:[]};
- const edit=(i,patch)=>setColumns(old=>old.map((c,j)=>j===i?{...c,...patch}:c));
- const save=()=>{
-  setLocalError('');
-  if(count<1||count>limit||(active.length&&rows.some(c=>c.lines.length>6))){setLocalError('가사 내용 및 연결 카드 범위를 확인하세요.');return}
-  if(kind==='overlap'&&active.some(c=>!c.actor.trim())){setLocalError('동시 가창 배우 이름을 입력하세요.');return}
-  onSave({frameId,expectedEditCount:editCount(deck),trigger,columns:active.length?rows:[],sourceBlockIds:consecutive.slice(0,count).map(b=>b.id)});
- };
- const categoryControls=frame.kind!=='place'&&<UniversalCueControls actors={castNames(deck)} frame={frame} source={deck.blocks.find(b=>b.id===frame.blockId)} busy={busy} onSave={operatorCue=>onSave({action:'convert-cue',frameId,operatorCue,expectedEditCount:editCount(deck)})}/>;
- if(frame.operatorCue)return <div className="cue-editor"><div className="note-meta"><b>CUE {String(index+1).padStart(3,'0')}</b><span>원본 대본 보존</span></div>{categoryControls}{error&&<p role="alert">{error}</p>}<div className="review-actions"><button className="danger" disabled={busy||deck.frames.length<=1} onClick={onDelete}>큐 삭제</button><button disabled={busy} onClick={onClose}>취소</button></div></div>;
- return <div className="cue-editor">
- {categoryControls}
-  <div className="note-meta"><b>CUE {String(index+1).padStart(3,'0')}</b><span>현재 대본에 저장 · 원본 보존</span></div>
-  <div className="cue-editor-preview"><div><small>현재 자막</small><OperatorCaption view={frame} exact scale={settings.style.scale} font={settings.style.font} ratios={cueWidths(widths,frame)} typography={effectiveStyle(settings,frame)}/></div><div><small>수정 후 자막</small><OperatorCaption view={preview} exact scale={settings.style.scale} font={settings.style.font} ratios={cueWidths(widths,preview)} typography={effectiveStyle(settings,preview)}/></div></div>
-  {(frame.kind!=='black'||frame.operatorInserted)&&<><div className="note-meta"><b>자막 내용 / 줄바꿈</b>{isLyric&&<button disabled={busy||columns.length>=3} onClick={()=>setColumns(old=>[...old,{actor:'',text:''}])}>+ 가창 열</button>}</div><div className="cue-editor-columns">{columns.map((c,i)=><div key={i}>
-   <ActorPicker label={'배우 '+(i+1)} value={c.actor} options={castNames(deck)} disabled={busy} onChange={actor=>edit(i,{actor})}/>
-   <label>가사 {i+1}<textarea aria-label={'가사 '+(i+1)} rows={4} disabled={busy} value={c.text} onChange={e=>edit(i,{text:e.target.value})}/></label>
-   {isLyric&&columns.length>1&&<button disabled={busy} onClick={()=>setColumns(old=>old.filter((_,j)=>i!==j))}>이 열 제거</button>}
-  </div>)}</div><small className="muted">줄바꿈은 Enter · 한 열만 남으면 일반 자막 · 두 열 이상은 분할 표시 · 내용을 모두 지우면 BLACK</small></>}
-  {frame.operatorInserted?<small className="muted">추가 큐 · 기존 삽입 위치 유지</small>:<label>송출 위치 · 연결할 첫 대본 카드<select value={start} disabled={busy} onChange={e=>{setStart(e.target.value);setCount(1)}}>{anchors.map(b=><option key={b.id} value={b.id}>{positions.get(b.id)+1} · {b.actor} · {b.text.slice(0,110)}</option>)}</select></label>}
-  {!frame.operatorInserted&&(isLyric||(frame.kind==='black'&&limit>1))&&<label>연결할 연속 카드 수<select disabled={busy} value={count} onChange={e=>setCount(Number(e.target.value))}>{Array.from({length:limit},(_,i)=><option key={i} value={i+1}>{i+1}개</option>)}</select></label>}
-  <div className="cue-editor-source">{consecutive.slice(0,count).map(b=><div key={b.id}>{b.text}</div>)}</div>
-  {!frame.operatorInserted&&<small className="muted">같은 장면·넘버의 다른 큐가 사용하지 않는 카드만 선택할 수 있습니다. 연결 위치에 따라 큐 순서는 자동 정렬됩니다.</small>}
-  <label>GO TRIGGER<input value={trigger} disabled={busy} onChange={e=>setTrigger(e.target.value)}/></label>
-  {(localError||error)&&<p role="alert" className="import-error">{localError||error}</p>}
-  <div className="review-actions"><button className="danger" disabled={busy||deck.frames.length<=1} onClick={onDelete}>큐 삭제</button><button disabled={busy} onClick={onClose}>취소</button><button className="primary" disabled={busy} onClick={save}>저장</button></div>
+ const normalized=active.map(c=>({...c,lines:active.length===1?c.lines.filter(l=>l.trim()):[...c.lines,...Array(n-c.lines.length).fill('')]}));
+ const displayCategory=category==='subtitle'&&!active.length?'black':category;
+ const patch=()=>({category:displayCategory,text:['dialogue','nar'].includes(category)?text:category==='place'?place:sourceText,trigger,...(category==='dialogue'?{actor}:{}),...(category==='image'?{image}:{}),...(['subtitle','place'].includes(displayCategory)?{columns:normalized}:{})});
+ let preview={id:frame.id,kind:'black',columns:[]};
+ if(category==='image')preview={id:frame.id,kind:'image',image,columns:[]};
+ else if(['subtitle','place'].includes(category)&&normalized.length)preview={id:frame.id,kind:category==='place'?'place':normalized.length>1?'overlap':'solo',columns:normalized};
+ const edit=(i,value)=>setColumns(old=>old.map((c,j)=>i===j?{...c,...value}:c));
+ const selectCategory=value=>{if(!categories.includes(value)||disabled)return;setCategory(value);setLocalError('');setStart(own[0]);setCount(own.length)};
+ const save=async()=>{if(disabled)return;setLocalError('');try{
+  if(!trigger.trim()||trigger.length>4000)throw Error('송출 기준을 확인하세요.');
+  if(['dialogue','nar'].includes(category)&&!text.trim())throw Error('대본 내용을 입력하세요.');
+  if(category==='place'&&!active.length)throw Error('시간 · 장소를 입력하세요.');
+  if(['subtitle','place'].includes(category)&&(active.length&&rows.some(c=>c.lines.length>6)))throw Error('가사는 열당 최대 6줄입니다.');
+  if(category==='subtitle'&&active.length>1&&active.some(c=>!c.actor.trim()))throw Error('동시 가창 배우 이름을 입력하세요.');
+  if(nativePath){if(count<1||count>limit)throw Error('연결 카드 범위를 확인하세요.');
+   await onSave({frameId,expectedEditCount:editCount(deck),trigger,columns:['subtitle','place'].includes(category)?active.length?rows:[]:[],sourceBlockIds:consecutive.slice(0,count).map(b=>b.id)});
+  }else{const operatorCue=patch();setOperatorCue(frame,operatorCue,source);
+   if(category==='image'){setChecking(true);await loadCueImage(image)}
+   await onSave({action:'convert-cue',frameId,operatorCue,expectedEditCount:editCount(deck)});
+  }
+ }catch(e){setLocalError(e.message||'저장할 수 없습니다.')}finally{setChecking(false)}};
+ return <div className="cue-editor unified-cue-editor">
+ <div className="note-meta"><b>CUE {String(index+1).padStart(3,'0')}</b><span>원본 대본 보존</span></div>
+ <div className="cue-category-picker" role="group" aria-label="카테고리">{order.map(c=><button key={c} type="button" aria-pressed={category===c} disabled={disabled||(frame.kind==='place'&&c!=='place')} onClick={()=>selectCategory(c)}><span aria-hidden="true">{symbols[c]}</span>{categoryLabels[c]}</button>)}</div>
+ {frame.kind==='place'&&<small className="muted">원본 장소 큐는 장소 유형을 유지합니다.</small>}
+ {category==='subtitle'&&<><div className="note-meta"><b>가사 · 줄바꿈</b><button type="button" disabled={disabled||columns.length>=3} onClick={()=>setColumns(old=>[...old,{actor:'',text:''}])}>+ 가창 열</button></div><div className="cue-editor-columns">{columns.map((c,i)=><div key={i}><ActorPicker label={'배우 '+(i+1)} value={c.actor} options={actors} disabled={disabled} onChange={actor=>edit(i,{actor})}/><label>가사 {i+1}<textarea aria-label={'가사 '+(i+1)} rows={4} disabled={disabled} value={c.text} onChange={e=>edit(i,{text:e.target.value})}/></label>{columns.length>1&&<button type="button" disabled={disabled} onClick={()=>setColumns(old=>old.filter((_,j)=>i!==j))}>이 열 제거</button>}</div>)}</div><small className="muted">한 열은 일반 자막 · 여러 열은 동시 가창 · 모든 가사를 지우면 BLACK</small></>}
+ {category==='dialogue'&&<ActorPicker value={actor} options={actors} disabled={disabled} onChange={setActor}/>}
+ {['dialogue','nar'].includes(category)&&<label>운영자 대본<textarea rows={4} disabled={disabled} value={text} onChange={e=>setText(e.target.value)}/></label>}
+ {category==='place'&&<label>시간 · 장소<textarea rows={3} disabled={disabled} value={place} onChange={e=>setPlace(e.target.value)}/></label>}
+ {category==='image'&&<ImageCueFields image={image} onChange={setImage} disabled={busy||checking} onBusy={setUploading}/>}
+ {category==='black'&&<small className="muted">관객에게 검정 화면만 송출합니다.</small>}
+ <div className="cue-editor-preview"><div><small>현재 송출</small><OperatorCaption view={originalView} exact scale={settings.style.scale} font={settings.style.font} ratios={cueWidths(widths,originalView)} typography={effectiveStyle(settings,frame)}/></div><div><small>수정 후 송출</small><OperatorCaption view={preview} exact scale={settings.style.scale} font={settings.style.font} ratios={cueWidths(widths,preview)} typography={effectiveStyle(settings,preview)}/></div></div>
+ <details className="cue-editor-advanced"><summary>고급 설정 · 대본 연결</summary>
+ {canMove?<><label>송출 위치 · 연결할 첫 대본 카드<select value={start} disabled={disabled} onChange={e=>{setStart(e.target.value);setCount(1)}}>{anchors.map(b=><option key={b.id} value={b.id}>{positions.get(b.id)+1} · {b.actor} · {b.text.slice(0,110)}</option>)}</select></label>{(isLyric||(frame.kind==='black'&&limit>1))&&<label>연결할 연속 카드 수<select disabled={disabled} value={count} onChange={e=>setCount(Number(e.target.value))}>{Array.from({length:limit},(_,i)=><option key={i} value={i+1}>{i+1}개</option>)}</select></label>}<div className="cue-editor-source">{consecutive.slice(0,count).map(b=><div key={b.id}>{b.text}</div>)}</div><small className="muted">같은 장면·넘버의 비어 있는 연속 카드만 연결할 수 있습니다.</small></>:<small className="muted">카테고리 변경 및 추가 큐는 기존 연결 위치를 유지합니다.</small>}
+ <label>송출 기준<input value={trigger} disabled={disabled} onChange={e=>setTrigger(e.target.value)}/></label></details>
+ {(localError||error)&&<p role="alert" className="import-error">{localError||error}</p>}
+ <div className="review-actions"><button type="button" className="danger" disabled={disabled||deck.frames.length<=1} onClick={onDelete}>큐 삭제</button><button type="button" disabled={disabled} onClick={onClose}>취소</button><button type="button" className="primary" disabled={disabled} onClick={save}>{checking?'이미지 확인 중':'저장'}</button></div>
  </div>
 }

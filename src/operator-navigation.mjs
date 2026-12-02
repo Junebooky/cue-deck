@@ -5,7 +5,7 @@ export const defaultPrefs={sceneOpen:true,sceneWidth:200,monitorWidth:430,fontSi
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 export function cleanPrefs(p={}){
  const n=(x,d,min,max)=>typeof x==='number'&&Number.isFinite(x)?clamp(x,min,max):d;
- return {sceneOpen:p?.sceneOpen!==false,sceneWidth:n(p?.sceneWidth,200,150,340),monitorWidth:n(p?.monitorWidth,defaultPrefs.monitorWidth,260,600),fontSize:n(p?.fontSize,17,MIN_READER_FONT,MAX_READER_FONT),follow:p?.follow!==false,followAnchor:['top','ten','center'].includes(p?.followAnchor)?p.followAnchor:'top',motionEnabled:p?.motionEnabled!==false,motionSpeed:n(p?.motionSpeed,280,120,500),monitorMode:p?.monitorMode==='exact'?'exact':'readable',monitorStyle:validStyle(p?.monitorStyle)?{...DEFAULT_STYLE,...p.monitorStyle}:{...DEFAULT_STYLE}};
+ return {sceneOpen:p?.sceneOpen!==false,sceneWidth:n(p?.sceneWidth,200,150,340),monitorWidth:n(p?.monitorWidth,defaultPrefs.monitorWidth,260,600),fontSize:n(p?.fontSize,17,MIN_READER_FONT,MAX_READER_FONT),follow:true,followAnchor:['top','ten','center'].includes(p?.followAnchor)?p.followAnchor:'top',motionEnabled:p?.motionEnabled!==false,motionSpeed:n(p?.motionSpeed,280,120,500),monitorMode:p?.monitorMode==='exact'?'exact':'readable',monitorStyle:validStyle(p?.monitorStyle)?{...DEFAULT_STYLE,...p.monitorStyle}:{...DEFAULT_STYLE}};
 }
 export function fitLayout(width,prefs){
  const p=cleanPrefs(prefs),available=Math.max(0,width),split=p.sceneOpen?20:10,centerMin=320;

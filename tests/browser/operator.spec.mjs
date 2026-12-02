@@ -21,10 +21,10 @@ test('direct card click sends immediately and resumes sequential preview, black 
  await page.getByRole('button',{name:'■ RESTORE',exact:true}).click();await expect(page.locator('.program-frame .caption-cell')).toHaveCount(4);
  await go(page).click();await expect(page.locator('.live-label')).toContainText('005 / 9');
 });
-test('panel resizing, follow and reader size persist across reload',async({page})=>{
+test('panel resizing and reader size persist across reload without FOLLOW toggle',async({page})=>{
  await page.goto('/');const splitter=page.getByRole('separator',{name:'장면 패널 너비'});await splitter.focus();await page.keyboard.press('ArrowRight');await expect(splitter).toHaveAttribute('aria-valuenow','212');
- await page.getByRole('button',{name:'FOLLOW ON'}).click();await page.getByRole('button',{name:'대본 글자 크게'}).click();
- await page.reload();await expect(page.getByRole('button',{name:'FOLLOW OFF'})).toBeVisible();await expect(page.locator('.script-scroll')).toHaveCSS('font-size','18px');await expect(splitter).toHaveAttribute('aria-valuenow','212');
+ await expect(page.getByRole('button',{name:/FOLLOW (ON|OFF)/})).toHaveCount(0);await page.getByRole('button',{name:'대본 글자 크게'}).click();
+ await page.reload();await expect(page.getByRole('button',{name:/FOLLOW (ON|OFF)/})).toHaveCount(0);await expect(page.locator('.script-scroll')).toHaveCSS('font-size','18px');await expect(splitter).toHaveAttribute('aria-valuenow','212');
 });
 
 test('browser rehearsal imports, activates and restores a local JSON revision',async({page})=>{
@@ -130,8 +130,8 @@ test('unanchored drama between black cue and lyrics gets its own reading step',a
  await go(page).click();await go(page).click();await page.keyboard.press('ArrowRight');await expect(page.locator('#block-extra-drama')).toHaveClass(/reading-hold/);await expect(page.locator('.live-label')).toContainText('002 / 9');await expect(page.locator('.program-frame .caption-cell')).toHaveCount(0);await page.keyboard.press('ArrowRight');await expect(page.locator('.live-label')).toContainText('003 / 9');
 });
 
-test('explicit arrow navigation scrolls to drama even with automatic FOLLOW disabled',async({page})=>{
- await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.getByRole('button',{name:'FOLLOW ON'}).click();await expect(page.getByRole('button',{name:'FOLLOW OFF'})).toBeVisible();
+test('explicit arrow navigation follows drama even with legacy disabled FOLLOW preference',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('cue-deck.operator.v1',JSON.stringify({follow:false})));await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await expect(page.getByRole('button',{name:/FOLLOW (ON|OFF)/})).toHaveCount(0);
  await page.keyboard.press('ArrowRight');await expect(page.locator('.live-label')).toContainText('001 / 9');await page.keyboard.press('ArrowRight');await expect(page.locator('#block-b2')).toHaveClass(/reading-hold/);await expect(page.locator('#block-b2')).toBeInViewport();await expect(page.locator('.program-frame .caption-cell')).toHaveCount(0);await page.keyboard.press('ArrowRight');await expect(page.locator('.live-label')).toContainText('002 / 9');
 });
 
@@ -736,4 +736,15 @@ test('newly inserted BLACK uses the same independent preview card',async({page})
  await card.locator('.cue-tag').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','black');
  await expect(page.locator('.live-label')).toContainText('004 / 10');
  await go(page).click();await expect(page.locator('.live-label')).toContainText('005 / 10');
+});
+
+test('unified cue editor offers one save and converts a cue without changing its number',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ await page.locator('#block-b4').getByRole('button',{name:'큐 003 수정'}).click();const dlg=page.getByRole('dialog',{name:'자막 편집'});
+ await expect(dlg.getByRole('button',{name:'저장',exact:true})).toHaveCount(1);
+ await expect(dlg.getByRole('group',{name:'카테고리'}).getByRole('button',{name:'자막',exact:true})).toHaveAttribute('aria-pressed','true');
+ await dlg.getByRole('button',{name:'BLACK',exact:true}).click();await expect(dlg.locator('.cue-editor-preview > div').last().locator('.preview-frame')).toHaveAttribute('data-kind','black');
+ await dlg.getByRole('button',{name:'저장',exact:true}).click();await expect(dlg).toHaveCount(0);
+ await page.locator('#block-b4').getByRole('button',{name:'큐 003 직접 송출'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','black');await expect(page.locator('.live-label')).toContainText('003 / 9');
+ await page.keyboard.press('e');await expect(page.getByRole('textbox',{name:'오류 메모'})).toBeFocused();await page.keyboard.press('Escape');
 });
