@@ -629,3 +629,29 @@ test('audience applies live size, position and rollback without changing cue tex
  await expect(grid).toHaveAttribute('data-y-offset','0');
  await expect(caption.locator('.caption-cell')).toHaveText(lines);
 });
+
+test('all script card types use only gutter insertion, preserving edit and cue controls',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ const script=page.locator('.script-scroll');
+ for(const kind of ['heading','place','lyric','dialogue','nar']){
+  const cards=script.locator('.block.'+kind);expect(await cards.count()).toBeGreaterThan(0);
+  await expect(cards.locator('button.drama-add,button.cue-insert-add,button.cue-black-add')).toHaveCount(0);
+  await expect(cards.getByRole('button',{name:/^(\+\s*드라마|드라마 추가 )/})).toHaveCount(0);
+ }
+ await expect(script.locator('.cue-edit-icon').first()).toBeVisible();
+ await expect(script.locator('.cue-tag').first()).toBeVisible();
+});
+test('inserted image card has a centered real thumbnail rather than a path',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ await page.locator('#block-b4 .insert-plus').click();await page.getByRole('menuitem',{name:'이미지',exact:true}).click();
+ await page.getByRole('dialog',{name:'큐 추가'}).getByRole('button',{name:'추가',exact:true}).click();
+ const card=page.locator('.inserted-cue').filter({has:page.locator('.script-image-preview')});
+ await expect(card).toHaveCount(1);
+ const thumb=card.locator('.script-image-preview'),img=thumb.locator('img');
+ await expect.poll(()=>img.evaluate(el=>el.complete&&el.naturalWidth>0)).toBe(true);
+ await expect(thumb).toHaveCSS('background-color','rgb(0, 0, 0)');
+ await expect(card.locator('.block-text')).not.toContainText('image/transparent.webp');
+ expect(await thumb.evaluate(el=>{const a=el.getBoundingClientRect(),b=el.closest('.block-text').getBoundingClientRect();return Math.abs((a.left+a.right-b.left-b.right)/2)})).toBeLessThan(2);
+ await card.locator('.cue-tag').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','image');
+ await page.reload();await expect(page.locator('.inserted-cue .script-image-preview img')).toBeVisible();
+});
