@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('deckAPI',{
   setCaptionFont:(value)=>ipcRenderer.invoke('deck:caption-font',value),
   setCaptionStyle:(expected,index,value,token)=>ipcRenderer.invoke('deck:caption-style',expected,index,value,token),
   previewCaptionStyle:(expected,token,value)=>ipcRenderer.invoke('deck:caption-style-preview',expected,token,value),
+  previewImageLayout:(expected,token,id,value)=>ipcRenderer.invoke('deck:image-layout-preview',expected,token,id,value),
+  saveImageLayout:(expected,token,id,value)=>ipcRenderer.invoke('deck:image-layout-save',expected,token,id,value),
   setCaptionWidths:(expected,index,value)=>ipcRenderer.invoke('deck:caption-widths',expected,index,value),
   testOutput:(enabled)=>ipcRenderer.invoke('deck:test-output',enabled),
   importDeck:()=>ipcRenderer.invoke('deck:import'),
