@@ -377,22 +377,36 @@ const readingNow=holdStep?.blockId===b.id;const readingNext=nextRead?.kind==='ho
  const extraCues=unit.blocks.flatMap(b=>(frameByBlock.get(b.id)||[]).filter(k=>k!==i));
  const extraBlackCues=extraCues.filter(k=>effectiveFrame(frames[k]).kind==='black');
  const otherExtraCues=extraCues.filter(k=>effectiveFrame(frames[k]).kind!=='black');
- return wrap(<>
- <section key={unit.key} className={'cue-group block-group '+(i===liveIndex?'live ':'')+(i===next?'next ':'')} data-cue-index={i} aria-label={'큐 '+num(i)+' 가사 그룹'}>
+ const renderExtraBlackCue=k=>{
+  const f=frames[k],status=k===liveIndex?'LIVE':k===next?'NEXT':null;
+  const anchor=displayDeck.blocks.find(b=>b.id===f.blockId);
+  const blackUnit={blocks:anchor?[anchor]:[]};
+  const blackPast=!!anchor&&pastUnit(blackUnit,blockPositions,currentBlockId,protectedIds);
+  const blackKey='black-cue:'+f.id;
+  const blackCompact=blackPast&&!query.trim()&&!browseScene;
+  const blackExpanded=expandedPast.has(blackKey);
+  const blackCollapsed=blackCompact&&!blackExpanded;
+  const blackNoteCount=notesByKey.get('cue:'+f.id)||0;
+  return <div key={blackKey} className={'reader-unit'+(blackCompact?' past-unit':'')}>
+   {blackCompact&&<button className="past-summary" aria-expanded={blackExpanded} aria-label={'이전 대본 큐 '+num(k)+' BLACK'} onClick={()=>togglePast(blackKey)} title={'BLACK · '+f.trigger}><span className="past-id">{num(k)}</span><span className="past-text">{'BLACK · '+f.trigger}</span>{blackNoteCount>0&&<span className="past-mark">⚑ {blackNoteCount}</span>}<span aria-hidden="true">{blackExpanded?'▴':'▾'}</span></button>}
+   <div className="reader-unit-content cue-clickable" hidden={blackCollapsed} data-direct-cue={k} title="클릭하면 이 BLACK 큐를 즉시 송출합니다" onClick={e=>{if(disabled||e.target.closest('button,input,select,textarea,a')||window.getSelection()?.toString())return;sendCard(k)}}>
+    <article id={'black-cue-'+f.id} data-motion-cue={k} className={'block inserted-cue cue-group-extra black-cue-card'+(k===liveIndex?' live':'')+(k===next?' next':'')} aria-label={'CUE '+num(k)+' BLACK'}>
+     <div className="block-meta"><span className="block-kind cue-black">독립 BLACK</span>{f.operatorCue?.category&&f.operatorCue.category!=='black'&&<span className="muted">{categoryLabels[f.operatorCue.category]}</span>}{markBadge('cue:'+f.id)}{editButton(k)}<button className={'cue-tag cue-black'+(k===next?' armed':'')+(k===liveIndex?' on-air':'')} aria-label={'큐 '+num(k)+' 직접 송출'} disabled={disabled} onClick={()=>sendCard(k)}><span className="cue-number">{num(k)}</span><CueLabel kind="black" status={status}/></button></div>
+     <div className="black-cue-preview" aria-label="검정 화면 미리보기"><span>BLACK SCREEN</span></div>
+     <div className="black-cue-trigger"><small>GO TRIGGER</small><span>{f.trigger}</span></div>
+     {!output.open&&<InsertMenu label={'큐 '+num(k)+' 다음 카드 추가'} disabled={!libraryReady||busy} onChoose={category=>chooseInsert({afterFrameId:f.id},'CUE '+num(k),category)}/>}
+    </article>
+   </div>
+  </div>
+ };
+ return <React.Fragment key={unit.key}>
+ {wrap(<section key={unit.key} className={'cue-group block-group '+(i===liveIndex?'live ':'')+(i===next?'next ':'')} data-cue-index={i} aria-label={'큐 '+num(i)+' 가사 그룹'}>
  <div className="cue-group-header"><span className="cue-group-title">{groupStatus==='LIVE'?'PROGRAM · LIVE':groupStatus==='NEXT'?'PREVIEW · NEXT':'송출 가사 그룹'}</span><span className="cue-group-count">{unit.blocks.length}개 원본 카드</span>{markBadge('cue:'+frames[i].id)}{editButton(i)}<button className={'cue-tag cue-'+cueTagKind(frames[i])+(i===next?' armed':'')+(i===liveIndex?' on-air':'')} aria-label={'큐 '+num(i)+' 직접 송출'} disabled={disabled} onClick={()=>sendCard(i)}><span className="cue-number">{num(i)}</span><CueLabel kind={cueTagKind(frames[i])} status={groupStatus}/></button></div>
  {unit.blocks.map(renderBlock)}{editedCaption(i)}
  {otherExtraCues.map(k=><div key={'extra-'+k} data-motion-cue={k} className={'cue-group-extra'+(k===liveIndex?' live':'')+(k===next?' next':'')}><span className="cue-group-title">{k===liveIndex?'PROGRAM · LIVE':k===next?'PREVIEW · NEXT':'추가 큐'}</span>{frames[k].operatorCue?.category==='image'?<div className="extra-image-preview"><ScriptImagePreview image={frames[k].operatorCue.image}/></div>:<span className="muted">{frames[k].trigger}</span>}{markBadge('cue:'+frames[k].id)}{editButton(k)}<button className={'cue-tag cue-'+cueTagKind(frames[k])+(k===next?' armed':'')+(k===liveIndex?' on-air':'')} aria-label={'큐 '+num(k)+' 직접 송출'} disabled={disabled} onClick={()=>sendCard(k)}><span className="cue-number">{num(k)}</span><CueLabel kind={cueTagKind(frames[k])} status={k===liveIndex?'LIVE':k===next?'NEXT':null}/></button>{!output.open&&<InsertMenu label={'큐 '+num(k)+' 다음 카드 추가'} disabled={!libraryReady||busy} onChoose={category=>chooseInsert({afterFrameId:frames[k].id},'CUE '+num(k),category)}/>}</div>)}
- </section>
- {extraBlackCues.map(k=>{
-  const f=frames[k],status=k===liveIndex?'LIVE':k===next?'NEXT':null;
-  return <article key={'black-'+f.id} id={'black-cue-'+f.id} data-motion-cue={k} className={'block inserted-cue cue-group-extra black-cue-card'+(k===liveIndex?' live':'')+(k===next?' next':'')} aria-label={'CUE '+num(k)+' BLACK'} onClick={e=>{e.stopPropagation();if(disabled||e.target.closest('button,input,select,textarea,a')||window.getSelection()?.toString())return;sendCard(k)}}>
-   <div className="block-meta"><span className="block-kind cue-black">독립 BLACK</span>{f.operatorCue?.category&&f.operatorCue.category!=='black'&&<span className="muted">{categoryLabels[f.operatorCue.category]}</span>}{markBadge('cue:'+f.id)}{editButton(k)}<button className={'cue-tag cue-black'+(k===next?' armed':'')+(k===liveIndex?' on-air':'')} aria-label={'큐 '+num(k)+' 직접 송출'} disabled={disabled} onClick={()=>sendCard(k)}><span className="cue-number">{num(k)}</span><CueLabel kind="black" status={status}/></button></div>
-   <div className="black-cue-preview" aria-label="검정 화면 미리보기"><span>BLACK SCREEN</span></div>
-   <div className="black-cue-trigger"><small>GO TRIGGER</small><span>{f.trigger}</span></div>
-   {!output.open&&<InsertMenu label={'큐 '+num(k)+' 다음 카드 추가'} disabled={!libraryReady||busy} onChoose={category=>chooseInsert({afterFrameId:f.id},'CUE '+num(k),category)}/>}
-  </article>
- })}
- </>)
+ </section>)}
+ {extraBlackCues.map(renderExtraBlackCue)}
+ </React.Fragment>
  })}
  </div><CueSpotlight readerRef={reader} enabled={prefs.motionEnabled&&!output.testing&&!browseScene&&!query.trim()} speed={prefs.motionSpeed} cue={{deckKey:snap.active,blockId:currentBlockId,index:state.index,kind:programView.kind,hold:!!holdStep,sceneId,finished:state.index===frames.length-1&&!holdStep&&!state.opening}}/></section>
  <Splitter label="송출 모니터 너비" value={widths.right} min={260} max={600} direction={-1} onChange={v=>setPref('monitorWidth',v)} onReset={()=>setPref('monitorWidth',defaultPrefs.monitorWidth)}/>

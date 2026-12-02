@@ -718,9 +718,13 @@ test('BLACK attached to a lyric group is rendered as a separate cue card and kee
  const black=page.locator('.black-cue-card').filter({hasText:'음악 전환 후 BLACK'});
  await expect(group).toHaveCount(1);await expect(group.locator('.black-cue-card')).toHaveCount(0);
  await expect(black).toHaveCount(1);expect(await black.evaluate(el=>el.closest('.cue-group'))).toBeNull();
+ expect(await black.evaluate(el=>el.closest('.reader-unit-content')?.getAttribute('data-direct-cue'))).toBe('3');
  await expect(black.locator('.black-cue-preview')).toBeVisible();
  await black.click();await expect(page.locator('.live-label')).toContainText('004 / 10');await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','black');
  await go(page).click();await expect(page.locator('.live-label')).toContainText('005 / 10');await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','overlap');
+ const pastBlack=page.getByRole('button',{name:'이전 대본 큐 004 BLACK'});
+ await expect(pastBlack).toBeVisible();await expect(black).toBeHidden();
+ await pastBlack.click();await expect(black).toBeVisible();await expect(group).toBeHidden();
 });
 
 test('newly inserted BLACK uses the same independent preview card',async({page})=>{
