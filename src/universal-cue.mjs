@@ -24,7 +24,9 @@ export function setOperatorCue(frame,patch,source){
  if(!value.columns&&frame.columns.length)value.columns=structuredClone(frame.columns);
  if(value.category==='subtitle'&&!value.columns)value.columns=[{actor:source?.actor??'',lines:text.split(/\r?\n/).filter(l=>l.trim())}];
  if(value.category==='image'&&!value.image)value.image={...defaultImage};
- const next={...frame,operatorEdited:true,operatorCue:value};validateOperatorCue(next);return next;
+ const trigger=patch.trigger??frame.trigger;
+ if(typeof trigger!=='string'||!trigger.trim()||trigger.length>4000)throw Error('GO TRIGGER를 입력하세요.');
+ const next={...frame,trigger,operatorEdited:true,operatorCue:value};validateOperatorCue(next);return next;
 }
 export function effectiveFrame(frame){
  if(!frame?.operatorCue)return frame;
