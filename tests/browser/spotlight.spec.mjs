@@ -42,12 +42,12 @@ test('rail checkpoints follow real cards, current and past status, and scroll al
  await expect(dots.first()).toBeVisible();await expect(rail.locator('.spotlight-marker')).toBeHidden();
  await page.locator('.transport .go').click();
  const current=rail.locator('.spotlight-checkpoint[data-status="current"]');
- await expect(current).toHaveAttribute('data-checkpoint','b1');
+ await expect(current).toHaveAttribute('data-checkpoint','block-b1');
  await expect(rail.locator('.spotlight-checkpoint[data-status="upcoming"]').first()).toBeVisible();
- await page.keyboard.press('ArrowRight');await expect(current).toHaveAttribute('data-checkpoint','b2');
+ await page.keyboard.press('ArrowRight');await expect(current).toHaveAttribute('data-checkpoint','block-b2');
  await page.locator('.script-scroll').evaluate(el=>{el.scrollTop=0});
  await expect.poll(()=>rail.locator('.spotlight-checkpoint[data-status="past"]').count()).toBeGreaterThan(0);
  await expect.poll(()=>current.evaluate(dot=>{const d=dot.getBoundingClientRect(),c=document.getElementById('block-b2').getBoundingClientRect();return Math.abs(d.top+d.height/2-(c.top+Math.min(c.height/2,36)))})).toBeLessThan(2);
- await page.keyboard.press('ArrowLeft');await expect(current).toHaveAttribute('data-checkpoint','b1');
+ await page.keyboard.press('ArrowLeft');await expect(current).toHaveAttribute('data-checkpoint','block-b1');
  await page.goto('/?mode=audience');await expect(page.locator('.spotlight-checkpoint')).toHaveCount(0);
 });
