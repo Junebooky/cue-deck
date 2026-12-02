@@ -1,0 +1,36 @@
+import {test,expect} from '@playwright/test';
+test('spotlight follows confirmed cue, not browsing, and never appears in audience',async({page})=>{
+ await page.goto('/');
+ await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ await page.locator('.transport .go').click();
+ const light=page.locator('.cue-spotlight-layer');
+ await expect(light).toHaveAttribute('data-target','b1');
+ await expect(light).toBeVisible();
+ await expect(light).toHaveCSS('pointer-events','none');
+ await page.keyboard.press('ArrowRight');
+ await expect(light).toHaveAttribute('data-target','b2');
+ await expect(page.locator('.program-frame .caption-cell')).toHaveCount(0);
+ await page.keyboard.press('ArrowRight');
+ await expect(light).toHaveAttribute('data-target','b3');
+ await page.getByRole('button',{name:/02 · 정원/}).click();
+ await expect(light).toHaveCount(0);
+ await expect(page.locator('.live-label')).toContainText('002 / 9');
+ await page.goto('/?mode=audience');
+ await expect(page.locator('.cue-spotlight-layer')).toHaveCount(0);
+});
+test('motion toggle persists and reduced motion still shows static marker',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ await page.locator('.transport .go').click();
+ await expect(page.locator('.cue-spotlight-layer')).toBeVisible();
+ await page.getByRole('button',{name:'스크롤',exact:true}).click();
+ await page.getByRole('button',{name:'무대 조명 효과'}).click();
+ await expect(page.locator('.cue-spotlight-layer')).toHaveCount(0);
+ await page.getByRole('button',{name:'닫기',exact:true}).click();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ await page.locator('.transport .go').click();
+ await expect(page.locator('.cue-spotlight-layer')).toHaveCount(0);
+ await page.getByRole('button',{name:'스크롤',exact:true}).click();
+ await expect(page.getByRole('button',{name:'무대 조명 효과'})).toHaveAttribute('aria-pressed','false');
+});
