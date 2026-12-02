@@ -81,14 +81,14 @@ export function buildCueGroups(deck){
  const at=new Map(),covered=new Set(),legacy=deck.frames.filter(f=>!Array.isArray(f.sourceBlockIds)).length;
  const positions=new Map(deck.blocks.map((b,i)=>[b.id,i]));
  const explicitOwners=new Set(deck.frames.flatMap(f=>f.operatorInserted||f.kind==='black'&&f.sourceBlockIds?.length===1?[]:(f.sourceBlockIds||[])));
- let inferred=0,unresolved=0;
+ let inferred=0,unresolved=0;const unresolvedIndices=[];
  const ranges=new Map();
  deck.frames.forEach((f,i)=>{
   let ids=f.sourceBlockIds;
   if(!ids){
    ids=exactLegacyRange(deck,i,positions);
    if(ids&&ids.some(id=>explicitOwners.has(id)))ids=null;
-   if(!ids){unresolved++;ids=[f.blockId]}else inferred++;
+   if(!ids){unresolved++;unresolvedIndices.push(i);ids=[f.blockId]}else inferred++;
   }
   ranges.set(i,ids);
   if(ids.length<2)return;
@@ -101,5 +101,5 @@ export function buildCueGroups(deck){
   if(g)units.push({...g,blocks:g.ids.map(id=>byId.get(id))});
   else if(!covered.has(block.id))units.push({key:block.id,blocks:[block]});
  }
- return {units,legacy,inferred,unresolved,ranges};
+ return {units,legacy,inferred,unresolved,unresolvedIndices,ranges};
 }

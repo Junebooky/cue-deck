@@ -1,11 +1,11 @@
-import React,{useEffect,useMemo,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useMemo,useState} from 'react';
 import {presentCaption} from './caption-presentation.mjs';
 import OperatorCaption from './OperatorCaption.jsx';
 import {cueWidths,equalWidths,moveBoundary,limits} from './caption-widths.mjs';
 import {measureLayout} from './caption-measure.js';
 import {ensureStyledFont} from './local-fonts.js';
 const num=i=>String(i+1).padStart(3,'0');
-export default function CaptionWidthsDialog({deck,initialIndex,overrides,scale,font,typography,busy,outputOpen,currentIndex,onApply,error}){
+export default function CaptionWidthsDialog({guard,deck,initialIndex,overrides,scale,font,typography,busy,outputOpen,currentIndex,onApply,error}){
  const all=useMemo(()=>deck.frames.map((f,i)=>({f,i})).filter(({f})=>f.kind==='overlap'),[deck]);
  const [index,setIndex]=useState(initialIndex??all[0]?.i??null),[filter,setFilter]=useState('all'),[draft,setDraft]=useState(null),[loaded,setLoaded]=useState(false),[fontError,setFontError]=useState('');
  const frame=deck.frames[index],manual=cueWidths(overrides,frame);
@@ -21,7 +21,8 @@ export default function CaptionWidthsDialog({deck,initialIndex,overrides,scale,f
  const choose=i=>{setIndex(i);setDraft(null);setDraftSet(false)};
  const change=value=>{setDraft(value);setDraftSet(true)};
  const dirty=JSON.stringify(selected)!==JSON.stringify(manual);
- const save=async()=>{if(blocked||!dirty)return;const result=await onApply(index,selected);if(result){setDraftSet(false);setDraft(null)}};
+ const save=async()=>{if(blocked||!dirty)return;const result=await onApply(index,selected);if(result){setDraftSet(false);setDraft(null)}return result};
+ useLayoutEffect(()=>{if(!guard)return;const entry={dirty,blocked:busy,save,continueAfterSave:true};guard.current=entry;return()=>{if(guard.current===entry)guard.current=null}});
  return <div className="caption-widths-dialog">
  <p>동시 가창을 검수합니다. 한 명만 가사가 있는 큐는 일반 자막 너비를 자동 적용합니다. 수동 조절은 현재 큐에만 저장되며 실제 송출은 GO 시 반영됩니다.</p>
  {fontError&&<p role="alert">{fontError}</p>}{error&&<p role="alert">{error}</p>}

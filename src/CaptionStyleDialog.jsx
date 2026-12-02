@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import OperatorCaption from './OperatorCaption.jsx';
 import {CAPTION_FONTS} from './caption-fonts.mjs';
 import {PRESETS,effectiveStyle,MIN_Y_OFFSET,MAX_Y_OFFSET,DEFAULT_OPENING_Y_OFFSET,MIN_RELATIVE_SCALE} from './caption-style.mjs';
@@ -9,7 +9,7 @@ import {openingValues} from './contextual-style.mjs';
 import {cueWidths} from './caption-widths.mjs';
 const num=i=>String(i+1).padStart(3,'0');
 const baseOverride=s=>({relative:100,lineHeight:s.lineHeight,tracking:s.tracking,policy:s.policy});
-export default function CaptionStyleDialog({operatorOnly=false,deck,settings,widths,initialIndex,initialExample='current',reviewMode,sample,busy,outputOpen,currentIndex,active,livePreview,liveReady,error,onApply,onClose}){
+export default function CaptionStyleDialog({guard,operatorOnly=false,deck,settings,widths,initialIndex,initialExample='current',reviewMode,sample,busy,outputOpen,currentIndex,active,livePreview,liveReady,error,onApply,onClose}){
  const openingOnly=!operatorOnly&&!reviewMode&&initialExample==='opening';
  const solos=useMemo(()=>deck.frames.map((f,i)=>({f,i})).filter(x=>x.f.kind==='solo'),[deck]);
  const [index,setIndex]=useState(initialIndex??solos[0]?.i??null),[filter,setFilter]=useState('all'),[example,setExample]=useState(initialExample),[draft,setDraft]=useState(()=>reviewMode?(settings.overrides[deck.frames[initialIndex??solos[0]?.i]?.id]??baseOverride(settings.style)):settings.style),[reset,setReset]=useState(false),[loaded,setLoaded]=useState(false),[fontError,setFontError]=useState('');
@@ -37,7 +37,8 @@ export default function CaptionStyleDialog({operatorOnly=false,deck,settings,wid
  
  const choose=i=>{setIndex(i);setReset(false);setDraft(settings.overrides[deck.frames[i].id]??baseOverride(settings.style))};
  const range=(label,k,min,max,step,format,onUpdate=change)=><label className="style-range"><span>{label}</span><input aria-label={label} aria-valuetext={format(style[k])} type="range" min={min} max={max} step={step} value={style[k]} disabled={busy} onChange={e=>onUpdate(k,Number(e.target.value))}/><b>{format(style[k])}</b></label>;
- const apply=async()=>{if(blocked||!dirty)return;clearTimeout(timer.current);timer.current=null;const result=await onApply(reviewMode?index:null,selected,live?token:null);if(result){if(reviewMode){setReset(false);setDraft(result.captionSettings.overrides[frame.id]??baseOverride(result.captionSettings.style))}else onClose()}};
+ const apply=async()=>{if(blocked||!dirty)return;clearTimeout(timer.current);timer.current=null;const result=await onApply(reviewMode?index:null,selected,live?token:null);if(result){if(reviewMode){setReset(false);setDraft(result.captionSettings.overrides[frame.id]??baseOverride(result.captionSettings.style))}else onClose()}return result};
+ useLayoutEffect(()=>{if(!guard)return;const entry={dirty,blocked:busy,save:apply,continueAfterSave:true};guard.current=entry;return()=>{if(guard.current===entry)guard.current=null}});
  return <div className={'caption-style-dialog'+(openingOnly?' opening-style-dialog':'')}>
  {live?<div className="live-style-banner"><b>● LIVE · 실제 관객 화면 조절</b><span role="status">{!outputOpen?'송출 연결 종료':liveError?'송출 반영 실패':livePending||!liveReady?'송출 반영 중':'송출 화면 연동'}</span><small>현재 PROGRAM의 내용과 순서는 유지됩니다. {openingOnly?'오프닝 로고 배치를':'공연 전체 자막 스타일을'} 실시간 조절하고 저장하세요. 취소하거나 닫으면 이전 스타일로 복원됩니다.</small>{!outputOpen&&<small role="alert">관객 화면 연결이 종료되었습니다. 이 창을 닫고 공연을 다시 시작하세요.</small>}{sample?.kind==='black'&&<small>현재 BLACK 송출 중입니다. 자막이 보이는 큐에서 크기와 위치를 확인하세요.</small>}</div>:<p>{openingOnly?'오프닝 로고 전용 설정입니다. 자막 크기 및 위치는 변경하지 않습니다.':reviewMode?'기존 가사와 줄바꿈은 보존합니다. 큐별 보정은 다음 송출부터 반영됩니다.':operatorOnly?'운영자 PROGRAM / PREVIEW 전용 설정입니다. 관객 화면과 공연 JSON에는 영향을 주지 않습니다.':'관객 송출 전용 설정입니다. 공연 전 저장하면 다음 공연에 적용됩니다. 운영자 가독성 모드에는 영향을 주지 않습니다.'}</p>}
  {reviewMode&&!outputOpen&&<><div className="width-review-summary">전체 일반 가사 {solos.length}개 · 3줄 이상 예상 {loaded?reports.filter(r=>r.lines>=3).length:'—'} · 축소 예상 {loaded?reports.filter(r=>r.shrink).length:'—'}</div><label>검수 필터 <select aria-label="장문 가사 검수 필터" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">전체</option><option value="long">3줄 이상 예상</option><option value="shrink">자동 축소 예상</option><option value="risk">가독성 확인 필요</option><option value="manual">수동 보정</option></select></label><div className="width-review-list">{rows.map(r=><button key={r.i} disabled={busy||dirty} aria-pressed={index===r.i} onClick={()=>choose(r.i)}>{num(r.i)} · {r.lines}줄 · {r.f.trigger}</button>)}</div><small>목록은 로컬 글자 폭으로 계산한 예상값입니다. 실제 줄 수는 아래 16:9 미리보기에서 확인하세요.</small></>}

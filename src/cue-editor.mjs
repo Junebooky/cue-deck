@@ -59,7 +59,7 @@ export function editCueRevision(deck,patch){
   }
  }
  const unchanged=JSON.stringify({kind,columns,trigger,ids})===JSON.stringify({kind:original.kind,columns:original.columns,trigger:original.trigger,ids:own});
- if(unchanged&&!Object.hasOwn(patch,'ratios'))throw Error('변경된 내용이 없습니다.');
+ if(unchanged&&!Object.hasOwn(patch,'ratios')&&!(patch.confirmSource===true&&buildCueGroups(deck).unresolvedIndices.includes(index)))throw Error('변경된 내용이 없습니다.');
  const edited={...original,kind,columns,trigger,blockId:ids[0],sourceBlockIds:[...ids],operatorEdited:true};
  const next=structuredClone(deck);
  next.frames[index]=edited;

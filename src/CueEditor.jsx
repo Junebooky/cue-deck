@@ -12,7 +12,7 @@ import {effectiveStyle} from './caption-style.mjs';
 
 const symbols={subtitle:'♫',dialogue:'▤',nar:'◉',black:'■',image:'▧',place:'⌖'};
 const order=['subtitle','dialogue','nar','black','image','place'];
-export default function CueEditor({guard,deck,frameId,settings,widths,busy,error,onSave,onDelete,onClose}){
+export default function CueEditor({confirmSource=false,guard,deck,frameId,settings,widths,busy,error,onSave,onDelete,onClose}){
  const frame=deck.frames.find(f=>f.id===frameId),index=deck.frames.indexOf(frame);
  const source=deck.blocks.find(b=>b.id===frame.blockId);
  const {own,anchors,positions}=useMemo(()=>editableCueAnchors(deck,frameId),[deck,frameId]);
@@ -55,7 +55,7 @@ export default function CueEditor({guard,deck,frameId,settings,widths,busy,error
   if(['subtitle','place'].includes(category)&&(active.length&&rows.some(c=>c.lines.length>6)))throw Error('가사는 열당 최대 6줄입니다.');
   if(category==='subtitle'&&active.length>1&&active.some(c=>!c.actor.trim()))throw Error('동시 가창 배우 이름을 입력하세요.');
   if(nativePath){if(count<1||count>limit)throw Error('연결 카드 범위를 확인하세요.');
-   await onSave({...ratioPatch,frameId,expectedEditCount:editCount(deck),trigger,columns:['subtitle','place'].includes(category)?active.length?rows:[]:[],sourceBlockIds:consecutive.slice(0,count).map(b=>b.id)});
+   await onSave({...ratioPatch,confirmSource,frameId,expectedEditCount:editCount(deck),trigger,columns:['subtitle','place'].includes(category)?active.length?rows:[]:[],sourceBlockIds:consecutive.slice(0,count).map(b=>b.id)});
   }else{const operatorCue=patch();setOperatorCue(frame,operatorCue,source);
    if(category==='image'){setChecking(true);await loadCueImage(image)}
    await onSave({...ratioPatch,action:'convert-cue',frameId,operatorCue,expectedEditCount:editCount(deck)});
@@ -64,7 +64,7 @@ export default function CueEditor({guard,deck,frameId,settings,widths,busy,error
  const signature=JSON.stringify({category,text,actor,start,count,trigger,columns,ratioDraft,place,image}),initial=useRef(signature);
  useLayoutEffect(()=>{if(!guard)return;const entry={dirty:signature!==initial.current,blocked:disabled,save};guard.current=entry;return()=>{if(guard.current===entry)guard.current=null}});
  return <div className="cue-editor unified-cue-editor">
- <div className="note-meta"><b>CUE {String(index+1).padStart(3,'0')}</b><span>원본 대본 보존</span></div>
+ <div className="note-meta"><b>CUE {String(index+1).padStart(3,'0')}</b><span>{confirmSource?'원본 연결 확인 · 저장하면 확정':'원본 대본 보존'}</span></div>
  <div className="cue-category-picker" role="group" aria-label="카테고리">{order.map(c=><button key={c} type="button" aria-pressed={category===c} disabled={disabled||(frame.kind==='place'&&c!=='place')} onClick={()=>selectCategory(c)}><span aria-hidden="true">{symbols[c]}</span>{categoryLabels[c]}</button>)}</div>
  {frame.kind==='place'&&<small className="muted">원본 장소 큐는 장소 유형을 유지합니다.</small>}
  {category==='subtitle'&&<><LyricCueFields columns={columns} setColumns={setColumns} actors={actors} disabled={disabled}/><small className="muted">한 열은 일반 자막 · 여러 열은 동시 가창 · 모든 가사를 지우면 BLACK</small><CueRatioFields count={normalized.length} value={ratios} onChange={setRatioDraft} disabled={disabled}/></>}
@@ -74,7 +74,7 @@ export default function CueEditor({guard,deck,frameId,settings,widths,busy,error
  {category==='image'&&<ImageCueFields image={image} onChange={setImage} disabled={busy||checking} onBusy={setUploading}/>}
  {category==='black'&&<small className="muted">관객에게 검정 화면만 송출합니다.</small>}
  <div className="cue-editor-preview"><div><small>현재 송출</small><OperatorCaption view={originalView} exact scale={settings.style.scale} font={settings.style.font} ratios={cueWidths(widths,originalView)} typography={effectiveStyle(settings,frame)}/></div><div><small>수정 후 송출</small><OperatorCaption view={preview} exact scale={settings.style.scale} font={settings.style.font} ratios={ratios} typography={effectiveStyle(settings,preview)}/></div></div>
- <details className="cue-editor-advanced"><summary>고급 설정 · 대본 연결</summary>
+ <details className="cue-editor-advanced" open={confirmSource||undefined}><summary>고급 설정 · 대본 연결</summary>
  {canMove?<><label>송출 위치 · 연결할 첫 대본 카드<select value={start} disabled={disabled} onChange={e=>{setStart(e.target.value);setCount(1)}}>{anchors.map(b=><option key={b.id} value={b.id}>{positions.get(b.id)+1} · {b.actor} · {b.text.slice(0,110)}</option>)}</select></label>{(isLyric||(frame.kind==='black'&&limit>1))&&<label>연결할 연속 카드 수<select disabled={disabled} value={count} onChange={e=>setCount(Number(e.target.value))}>{Array.from({length:limit},(_,i)=><option key={i} value={i+1}>{i+1}개</option>)}</select></label>}<div className="cue-editor-source">{consecutive.slice(0,count).map(b=><div key={b.id}>{b.text}</div>)}</div><small className="muted">같은 장면·넘버의 비어 있는 연속 카드만 연결할 수 있습니다.</small></>:<small className="muted">카테고리 변경 및 추가 큐는 기존 연결 위치를 유지합니다.</small>}
  <label>송출 기준<input value={trigger} disabled={disabled} onChange={e=>setTrigger(e.target.value)}/></label></details>
  {(localError||error)&&<p role="alert" className="import-error">{localError||error}</p>}
