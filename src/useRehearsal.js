@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {EMPTY_LOG,readLog,startSession,endSession,markNote,undoMark,editNote,appendNoteMemo} from './rehearsal.mjs';
+import {mergeBackupLog} from './backup-notes.mjs';
 const KEY='cue-deck.rehearsal-notes.v1';
 const id=()=>crypto.randomUUID();
 const latestSession=(log,active)=>[...log.sessions].reverse().find(s=>s.active===active&&!s.endedAt)?.id??null;
@@ -26,5 +27,6 @@ export function useRehearsal(active){
  const start=(deck,activeId)=>{if(activeId!==active)return false;const ok=save(l=>{const now=Date.now(),sid=latestSession(l,active);if(sid)l=endSession(l,sid,now);return startSession(l,deck,active,id(),now)});if(ok)flash('새 오류 기록 회차 시작');return ok};
  const edit=(noteId,patch)=>save(l=>editNote(l,noteId,patch));
  const appendMemo=(noteId,value)=>save(l=>appendNoteMemo(l,noteId,value));
- return {log,error,sessionId,enabled,message,start,mark,undo,edit,appendMemo};
+ const restoreBackup=(restored,restoredActive)=>save(existing=>mergeBackupLog(existing,restored,restoredActive,id,Date.now()));
+ return {log,error,sessionId,enabled,message,start,mark,undo,edit,appendMemo,restoreBackup};
 }

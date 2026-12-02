@@ -23,6 +23,8 @@ contextBridge.exposeInMainWorld('deckAPI',{
   editCue:(expected,patch)=>ipcRenderer.invoke('deck:edit-cue',expected,patch),
   deleteVersion:(id,expectedActive)=>ipcRenderer.invoke('deck:delete-version',id,expectedActive),
   exportDeck:(expected)=>ipcRenderer.invoke('deck:export',expected),
+  exportBackup:(expected,prefs,log)=>ipcRenderer.invoke('deck:backup-export',expected,prefs,log),
+  restoreBackup:(expected)=>ipcRenderer.invoke('deck:backup-restore',expected),
   compare:(id)=>ipcRenderer.invoke('deck:compare',id),
   activate:(id,options)=>ipcRenderer.invoke('deck:activate',id,options),
   onState:(fn)=>listen('deck:state-update',fn),

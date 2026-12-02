@@ -19,6 +19,7 @@ import {cueWidths,updateWidths,assertWidthEdit} from '../src/caption-widths.mjs'
 import {readSettings,effectiveStyle,editSettings,validStyle} from '../src/caption-style.mjs';
 import {assertVersionDelete} from '../src/version-delete.mjs';
 import {readPerformance,withPerformance} from '../src/performance-data.mjs';
+import {createShowBackup,parseShowBackup,restoredDeckRaw,MAX_BACKUP_BYTES} from './show-backup.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
 let operator=null,audience=null,displayId=null,ready=false,ack=-1,deck=validatePackage(demo),state=openingPlayback(),versions=new Map([['demo',deck]]),active='demo';
 let localOnly=false;
@@ -244,6 +245,37 @@ function register(){
    const target=path.resolve(result.filePath);const relative=path.relative(path.resolve(app.getPath('userData')),target);
    if(!relative.startsWith('..'+path.sep)&&relative!=='..'&&!path.isAbsolute(relative))throw Error('앱 저장소 밖의 위치에 내보내세요.');
    await atomicJson(target,withPerformance(deck,settings(),captionWidths));return {saved:true};
+  }finally{changingDeck=false}
+ });
+ ipcMain.handle('deck:backup-export',async(e,expected,prefs,log)=>{
+  requireOperator(e);if(outputActive()||changingDeck||widthChanging||scaleChanging||expected!==active)throw Error('공연 종료 후 백업하세요.');
+  assertWorking(active);if(styleLoadError||widthLoadError)throw Error('기존 자막 설정을 확인하세요.');
+  changingDeck=true;
+  try{
+   const value=await createShowBackup(withPerformance(deck,settings(),captionWidths),active,prefs,log,asset=>readFile(path.join(assetDir(),asset.slice(6))));
+   const result=await dialog.showSaveDialog(operator,{defaultPath:deck.title.replace(/[\\/:*?"<>|]/g,'_')+'.cuedeck-backup.json',filters:[{name:'Cue Deck 공연 백업',extensions:['json']}]});
+   if(result.canceled)return {saved:false};
+   const target=path.resolve(result.filePath),relative=path.relative(path.resolve(app.getPath('userData')),target);
+   if(!relative.startsWith('..'+path.sep)&&relative!=='..'&&!path.isAbsolute(relative))throw Error('앱 저장소 밖의 위치에 백업하세요.');
+   await atomicJson(target,value);return {saved:true,images:value.images.length,notes:value.log.notes.length};
+  }finally{changingDeck=false}
+ });
+ ipcMain.handle('deck:backup-restore',async(e,expected)=>{
+  requireOperator(e);if(outputActive()||changingDeck||widthChanging||scaleChanging||expected!==active)throw Error('공연 종료 후 백업을 복원하세요.');
+  changingDeck=true;
+  try{
+   const result=await dialog.showOpenDialog(operator,{properties:['openFile'],filters:[{name:'Cue Deck 공연 백업',extensions:['json']}]});if(result.canceled)return null;
+   const file=result.filePaths[0];if((await stat(file)).size>MAX_BACKUP_BYTES)throw Error('공연 백업 용량 초과');
+   const restored=parseShowBackup(await readFile(file,'utf8'));if(outputActive())throw Error('공연 중에는 복원할 수 없습니다.');
+   await mkdir(assetDir(),{recursive:true});await mkdir(dataDir(),{recursive:true});
+   // Existing content-addressed files are never overwritten, including damaged files.
+   for(const [asset,{bytes}] of restored.assets){
+    const target=path.join(assetDir(),asset.slice(6));
+    try{await writeFile(target,bytes,{flag:'wx'})}catch(err){if(err.code!=='EEXIST')throw err;const existing=await readFile(target);if(!existing.equals(bytes))throw Error('기존 이미지 파일 충돌: '+asset)}
+   }
+   const raw=restoredDeckRaw(restored.deck),id=createHash('sha256').update(raw).digest('hex');
+   await writeFile(path.join(dataDir(),id+'.json'),raw,{flag:'wx'});versions.set(id,restored.deck);await rememberImportTime(id);
+   notify();return {snapshot:snapshot(),active:id,prefs:restored.prefs,log:restored.log,names:[...restored.assets].map(([path,a])=>({path,name:a.name}))};
   }finally{changingDeck=false}
  });
  ipcMain.handle('deck:compare',(e,id)=>{requireOperator(e);if(outputActive()||changingDeck||!versions.has(id))throw new Error('공연 종료 후 비교하세요');return {baseId:active,candidateId:id,...compareRevisions(deck,versions.get(id))}});

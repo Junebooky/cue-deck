@@ -2,6 +2,7 @@ import {MAX_IMAGE_BYTES,assetPattern,imageType} from './image-assets.mjs';
 const cache=new Map();
 const nameKey='cue-deck.image-names.v1';
 function names(){try{return JSON.parse(localStorage.getItem(nameKey)||'{}')||{}}catch{return {}}}
+export function restoreImageNames(entries){for(const {path,name} of entries)if(assetPattern.test(path)&&typeof name==='string')rememberName(path,name.slice(0,200))}
 function rememberName(path,name){try{localStorage.setItem(nameKey,JSON.stringify({...names(),[path]:name}))}catch{}}
 export async function listImageAssets(){let paths;if(window.deckAPI?.listImageAssets)paths=await window.deckAPI.listImageAssets();else{const d=await db();try{paths=await new Promise((resolve,reject)=>{const r=d.transaction('images','readonly').objectStore('images').getAllKeys();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}finally{d.close()}}const labels=names();return paths.filter(p=>typeof p==='string'&&assetPattern.test(p)).map(path=>({path,name:typeof labels[path]==='string'?labels[path]:path.slice(15,27)+'…'+path.slice(path.lastIndexOf('.'))})).sort((a,b)=>a.name.localeCompare(b.name,'ko'))}
 function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open('cue-deck-image-assets',1);r.onupgradeneeded=()=>r.result.createObjectStore('images');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
