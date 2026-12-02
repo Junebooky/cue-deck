@@ -221,7 +221,10 @@
 /* Audience-first operator monitors: stable metadata slot outside the 16:9 canvas. */
 .console .monitors{gap:8px}
 .console .monitors .monitor-label{align-items:center;flex-shrink:0}
-.console .monitors .monitor-cue-header{min-width:0;height:36px;display:flex;align-items:center;justify-content:center;padding:0 4%;margin-bottom:4px;background:#22252c;border:1px solid #343943;border-radius:7px}
+.console .monitors .monitor-cue-header{min-width:0;height:36px;display:flex;align-items:center;justify-content:center;padding:0 4%;margin-bottom:4px;background:#22252c;border:1px dashed #343943;border-radius:7px}
+.console .monitors .monitor-cue-header[data-variant="program"]{border-color:#db9b9b}
+.console .monitors .monitor-cue-header[data-variant="preview"]{border-color:#aac3f6}
+.console .monitors .monitor-cue-header[data-variant="preview"][data-kind="place"]{border-color:#a8dfbd}
 .console .monitors .monitor-cue-names{display:grid;align-items:center;text-align:center;gap:6px;width:100%;min-width:0;animation:cueMetadataIn 120ms ease-out both}
 .console .monitors .monitor-singer{font-size:17px;font-weight:750;line-height:1.2;color:#f1f3f6;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .console .monitors .monitor-event{font-size:12px;font-weight:650;letter-spacing:.05em;color:#a7afbc}

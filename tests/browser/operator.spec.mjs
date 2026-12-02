@@ -588,10 +588,15 @@ test('operator monitor names and conditional next vocal replace redundant trigge
  const monitors=page.locator('.monitors'),program=monitors.locator('.monitor-cue-header').nth(0),preview=monitors.locator('.monitor-cue-header').nth(1),lookahead=monitors.locator('.next-vocal-card');
  await expect(monitors.locator('.trigger,.upnext')).toHaveCount(0);
  await expect(preview).toContainText('시간 · 장소');
+ await expect(program).toHaveCSS('border-top-style','dashed');
+ await expect(program).toHaveCSS('border-top-color','rgb(219, 155, 155)');
+ await expect(preview).toHaveCSS('border-top-style','dashed');
+ await expect(preview).toHaveCSS('border-top-color','rgb(168, 223, 189)');
  await expect(lookahead).toContainText('배우 A');
  await page.locator('#block-b4 .block-text').click();
  await expect(program.locator('.monitor-singer')).toHaveText(['배우 A']);
  await expect(preview.locator('.monitor-singer')).toHaveText(['배우 A','배우 B']);
+ await expect(preview).toHaveCSS('border-top-color','rgb(170, 195, 246)');
  await expect(lookahead).toHaveCount(0);
  await expect(monitors.locator('.program-frame .monitor-singer,.preview-frame .monitor-singer')).toHaveCount(0);
  await go(page).click();
