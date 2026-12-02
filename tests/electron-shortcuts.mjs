@@ -24,8 +24,6 @@ try{
  await page.locator('.transport .go').click();await captionCount(1);
  await page.locator('.transport .go').focus();await nativeKey('B');await captionCount(0);
  await nativeKey('B',['control']);await captionCount(1);
- await page.getByRole('button',{name:'리허설 노트'}).click();
- await page.getByRole('button',{name:'새 리허설 시작'}).click();
  await page.locator('.transport .go').focus();await nativeKey('E');await markCount(1);
  const memo=page.getByRole('textbox',{name:'오류 메모'});
  await memo.waitFor({state:'visible'});assert.equal(await memo.evaluate(el=>el===document.activeElement),true);

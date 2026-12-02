@@ -11,7 +11,7 @@ export default function RehearsalNotes({r,deck,active,onJump,onClose,canStart}){
  const filter=(label,value,set,items)=><label>{label}<select aria-label={label} value={value} onChange={e=>set(e.target.value)}><option value="all">전체</option>{items.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>;
  return <div className="rehearsal-notes">
  <p>현재 LIVE 또는 READ 위치에서 E를 누르면 오류가 기록되고 메모 입력창이 열립니다. 실제 송출과 대본은 변경되지 않습니다.</p>
- <div className="rehearsal-actions">{r.enabled?<button onClick={()=>r.stop()}>리허설 종료</button>:<button className="primary" disabled={!canStart||!!r.error} onClick={()=>{if(r.start(deck,active))onClose()}}>새 리허설 시작</button>}<span>{r.enabled?'● REHEARSAL ON':'공연 모드 · E 비활성'}</span></div>
+ <div className="rehearsal-actions"><span>{r.enabled?'● E 오류 기록 · 항상 활성':'오류 기록 저장 불가'}</span><button disabled={!canStart||!!r.error} onClick={()=>{if(r.start(deck,active))onClose()}}>새 기록 회차</button></div>
  {r.error&&<p role="alert" className="import-error">{r.error}</p>}
  <div className="review-summary"><div><b>기록 위치</b>{notes.length}건</div><div><b>발생 횟수</b>{count}회</div><div><b>미해결</b>{notes.filter(n=>!n.resolved).length}건</div></div>
  <div className="note-filters">{filter('회차',session,setSession,sessions.map(s=>[s.id,new Date(s.startedAt).toLocaleString('ko-KR')+' · '+s.revision]))}{filter('유형',kind,setKind,Object.entries(NOTE_LABELS))}{filter('배우',actor,setActor,actors.map(a=>[a,a]))}{filter('장면',scene,setScene,scenes.map(s=>[s,s]))}{filter('상태',status,setStatus,[['open','미해결'],['done','확인 완료']])}</div>

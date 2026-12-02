@@ -256,3 +256,9 @@
 .insert-toast button{padding:4px 8px}
 @keyframes insertMenuIn{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.console .insert-plus{transition:none}.insert-popover,.insert-toast{animation:none}}
+
+/* One quiet insertion glyph, no visible button chrome; keep the generous hit target. */
+.console .insert-plus{background:transparent;border:0;box-shadow:none;border-radius:0;color:#9ba8bc;font-size:21px;font-weight:400;opacity:.48;transition:opacity 120ms ease,color 120ms ease}
+.console .block:hover>.insert-plus,.console .cue-group-extra:hover>.insert-plus,.console .insert-plus:hover,.console .insert-plus[aria-expanded=true]{background:transparent;border:0;box-shadow:none;opacity:1;color:#9bc1ff}
+.console .insert-plus:focus-visible{background:transparent;outline:2px solid #82aaff;outline-offset:1px;opacity:1;color:#9bc1ff}
+@media(prefers-reduced-motion:reduce){.console .insert-plus{transition:none}}
