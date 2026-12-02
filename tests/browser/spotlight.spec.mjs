@@ -23,10 +23,14 @@ test('motion toggle persists and reduced motion still shows static marker',async
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  await page.locator('.transport .go').click();
  await expect(page.locator('.cue-spotlight-layer')).toBeVisible();
- await page.getByRole('button',{name:'스크롤 · 조명'}).click();
+ await page.getByRole('button',{name:'스크롤',exact:true}).click();
  await page.getByRole('button',{name:'무대 조명 효과'}).click();
  await expect(page.locator('.cue-spotlight-layer')).toHaveCount(0);
  await page.getByRole('button',{name:'닫기',exact:true}).click();
  await page.reload();
+ await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ await page.locator('.transport .go').click();
  await expect(page.locator('.cue-spotlight-layer')).toHaveCount(0);
+ await page.getByRole('button',{name:'스크롤',exact:true}).click();
+ await expect(page.getByRole('button',{name:'무대 조명 효과'})).toHaveAttribute('aria-pressed','false');
 });

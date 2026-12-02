@@ -20,7 +20,7 @@ export default function CueSpotlight({readerRef,enabled,speed,effects,cue}){
    return group?.querySelector('[data-motion-cue="'+cue.index+'"]')||group||block;
   }
   function hide(){
-   overlay.hidden=true;delete overlay.dataset.target;previous.current=null;cancel(head);cancel(burst);burst.style.opacity='0';
+   overlay.hidden=true;delete overlay.dataset.target;cancel(head);cancel(burst);burst.style.opacity='0';
   }
   function sync(){
    if(disposed)return;
