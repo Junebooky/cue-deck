@@ -141,7 +141,7 @@ test('E records active cue and READ without altering playback, ignores repeat an
  await page.keyboard.down('e');await page.keyboard.down('e');await page.keyboard.up('e');await expect(page.locator('#block-b1 .error-mark')).toContainText('2회');await memo.press('Escape');await page.keyboard.press('Control+z');await expect(page.locator('#block-b1 .error-mark')).toContainText('1회');
  await page.keyboard.press('ArrowRight');await expect(page.locator('#block-b2')).toHaveClass(/reading-hold/);await page.keyboard.press('e');await expect(page.locator('#block-b2 .error-mark')).toContainText('1회');await expect(page.locator('.program-frame .caption-cell')).toHaveCount(0);await expect(memo).toBeFocused();await memo.fill('내레이션 확인');await memo.press('Enter');
  await page.getByRole('textbox',{name:'대사 · 가사 검색'}).fill('e');await page.keyboard.press('e');await expect(page.locator('#block-b2 .error-mark')).toContainText('1회');
- await page.getByRole('button',{name:'대본 설정',exact:true}).click();await page.getByRole('button',{name:/오류 기록 보기/}).click();await expect(page.locator('.note-item')).toHaveCount(2);await expect(page.locator('.note-item').first().locator('textarea').last()).toHaveValue('장소 표시 지연');await expect(page.locator('.note-item').last().locator('textarea').last()).toHaveValue('내레이션 확인');await page.locator('.note-item').last().getByRole('checkbox').check();await page.reload();await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.getByRole('button',{name:'대본 설정',exact:true}).click();await page.getByRole('button',{name:/오류 기록 보기/}).click();await expect(page.locator('.note-item')).toHaveCount(2);await expect(page.locator('.note-item').last().locator('textarea').last()).toHaveValue('내레이션 확인');await expect(page.locator('.note-item').last().getByRole('checkbox')).toBeChecked();
+ await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();await expect(page.locator('.note-item')).toHaveCount(2);await expect(page.locator('.note-item').first().locator('textarea').last()).toHaveValue('장소 표시 지연');await expect(page.locator('.note-item').last().locator('textarea').last()).toHaveValue('내레이션 확인');await page.locator('.note-item').last().getByRole('checkbox').check();await page.reload();await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();await expect(page.locator('.note-item')).toHaveCount(2);await expect(page.locator('.note-item').last().locator('textarea').last()).toHaveValue('내레이션 확인');await expect(page.locator('.note-item').last().getByRole('checkbox')).toBeChecked();
 });
 
 test('B/E physical keys work on focused buttons, Korean layout and Ctrl aliases; protected input and repeat',async({page})=>{
@@ -179,7 +179,7 @@ test('past units compress by reading position, expand without playback and reope
  await summary.click();await expect(page.locator('#block-b1')).toBeVisible();await expect(page.locator('.program-frame .caption-cell')).toHaveCount(0);await summary.click();await expect(page.locator('#block-b1')).toBeHidden();
  await page.keyboard.press('ArrowLeft');await expect(page.locator('#block-b1')).toBeVisible();await expect(page.locator('.program-frame .caption-cell')).toHaveCount(1);
  await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');await expect(page.locator('#block-b4')).toBeVisible();await expect(page.locator('#block-b5')).toBeVisible();
- await page.getByRole('textbox',{name:'대사 · 가사 검색'}).fill('악보');await expect(page.locator('#block-b2')).toBeVisible();await expect(page.locator('#block-b2')).toHaveClass(/search-hit/);await page.getByRole('button',{name:'현재 위치',exact:true}).click();await expect(page.locator('#block-b2')).toBeHidden();await expect(page.locator('.live-label')).toContainText('003 / 9');
+ await page.getByRole('textbox',{name:'대사 · 가사 검색'}).fill('악보');await expect(page.locator('#block-b2')).toBeVisible();await expect(page.locator('#block-b2')).toHaveClass(/search-hit/);await expect(page.getByRole('button',{name:'현재 위치',exact:true})).toHaveCount(0);await page.getByRole('textbox',{name:'대사 · 가사 검색'}).press('Escape');await expect(page.locator('#block-b2')).toBeHidden();await expect(page.locator('.live-label')).toContainText('003 / 9');
 });
 test('Escape requests end confirmation only for active output; cancels or stops without changing script',async({page})=>{
  const {demo}=await import('../../src/demo.mjs');await page.addInitScript(deck=>{
@@ -340,7 +340,7 @@ test('quick E memo appends repeated reasons, protects typing and preserves curre
  await expect(page.locator('#block-b1 .error-mark')).toContainText('1회');
  await page.keyboard.press('e');await expect(memo).toBeFocused();await memo.fill('두 번째 오류');await page.getByRole('button',{name:'저장 · Enter'}).click();
  await expect(page.locator('#block-b1 .error-mark')).toContainText('2회');
- await page.getByRole('button',{name:'대본 설정',exact:true}).click();await page.getByRole('button',{name:/오류 기록 보기/}).click();
+ await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();
  await expect(page.locator('.note-item')).toHaveCount(1);
  await expect(page.locator('.note-item textarea').last()).toHaveValue('첫 오류\nbe\n두 번째 오류');
 });
@@ -767,9 +767,11 @@ test('unified editor saves width alone and preserves cue position',async({page})
 });
 
 test('script header has only two compact controls and edits are protected before closing',async({page})=>{
- await page.goto('/');await expect(page.locator('.script-header-actions button')).toHaveCount(2);
+ await page.goto('/');await expect(page.locator('.script-header-actions button')).toHaveCount(1);await expect(page.getByRole('button',{name:'현재 위치',exact:true})).toHaveCount(0);
  await page.locator('#block-b4').getByRole('button',{name:'큐 003 수정'}).click();const dlg=page.getByRole('dialog',{name:'자막 편집'});
  await dlg.getByRole('textbox',{name:'가사 1'}).fill('보호 테스트');await dlg.getByRole('button',{name:'닫기',exact:true}).click();
  const warning=page.getByRole('alertdialog',{name:'저장하지 않은 변경사항'});await expect(warning).toBeVisible();await warning.getByRole('button',{name:'계속 편집'}).click();await expect(dlg.getByRole('textbox',{name:'가사 1'})).toHaveValue('보호 테스트');
  await dlg.getByRole('button',{name:'취소',exact:true}).click();await warning.getByRole('button',{name:'변경 버리기'}).click();await expect(dlg).toHaveCount(0);
 });
+
+test('script settings contain only reader and spotlight controls; notes remain directly accessible',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await expect(page.locator('.script-header-actions button')).toHaveCount(1);await page.getByRole('button',{name:'대본 설정',exact:true}).click();const dlg=page.getByRole('dialog',{name:'운영 설정'});await expect(dlg.getByRole('group',{name:'자동 스크롤 위치'})).toBeVisible();await expect(dlg.getByRole('button',{name:'대본 글자 작게'})).toBeVisible();await expect(dlg.getByRole('button',{name:'스포트라이트'})).toBeVisible();await expect(dlg.getByRole('button',{name:'운영자 자막 스타일'})).toHaveCount(0);await expect(dlg.getByRole('button',{name:'오류 기록 보기'})).toHaveCount(0);await expect(dlg.getByText('대본 탐색 · 유형 안내')).toHaveCount(0);await dlg.getByRole('button',{name:'완료'}).click();await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible()});
