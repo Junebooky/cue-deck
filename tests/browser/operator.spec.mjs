@@ -699,3 +699,41 @@ test('insertion notification remains actionable without covering transport contr
  await go(page).click();await expect(page.locator('.live-label')).toContainText('001 / 10');
  await expect(toast.getByRole('button',{name:'실행 취소',exact:true})).toBeEnabled();await toast.getByRole('button',{name:'추가 알림 닫기'}).click();await expect(toast).toHaveCount(0);
 });
+
+test('BLACK attached to a lyric group is rendered as a separate cue card and keeps playback order',async({page})=>{
+ const {demo}=await import('../../src/demo.mjs');const d=structuredClone(demo);
+ d.productionId='black-card-fixture';d.title='BLACK 독립 카드 검증';
+ d.blocks[3].text='새로운 하루를 열어';
+ d.blocks.splice(4,0,{...d.blocks[3],id:'black-group-second',text:'우리의 길을 찾아가'});
+ d.frames[2].sourceBlockIds=['b4','black-group-second'];
+ d.frames[2].columns[0].lines=['새로운 하루를 열어','우리의 길을 찾아가'];
+ d.frames.splice(3,0,{id:'legacy-black-in-group',blockId:'black-group-second',kind:'black',trigger:'음악 전환 후 BLACK',columns:[],operatorEdited:true,sourceBlockIds:['black-group-second']});
+ await page.goto('/');
+ await page.getByRole('button',{name:'대본 관리'}).click();
+ await page.getByLabel('공연 데이터 파일').setInputFiles({name:'black-card.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(d))});
+ await page.locator('.version').filter({hasText:'BLACK 독립 카드 검증'}).getByRole('button',{name:'활성화'}).click();
+ await expect(page.locator('.brand')).toContainText('BLACK 독립 카드 검증');
+ await page.getByRole('button',{name:'닫기',exact:true}).click();
+ const group=page.locator('.cue-group').filter({hasText:'새로운 하루를 열어'});
+ const black=page.locator('.black-cue-card').filter({hasText:'음악 전환 후 BLACK'});
+ await expect(group).toHaveCount(1);await expect(group.locator('.black-cue-card')).toHaveCount(0);
+ await expect(black).toHaveCount(1);expect(await black.evaluate(el=>el.closest('.cue-group'))).toBeNull();
+ expect(await black.evaluate(el=>el.closest('.reader-unit-content')?.getAttribute('data-direct-cue'))).toBe('3');
+ await expect(black.locator('.black-cue-preview')).toBeVisible();
+ await black.click();await expect(page.locator('.live-label')).toContainText('004 / 10');await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','black');
+ await go(page).click();await expect(page.locator('.live-label')).toContainText('005 / 10');await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','overlap');
+ const pastBlack=page.getByRole('button',{name:'이전 대본 큐 004 BLACK'});
+ await expect(pastBlack).toBeVisible();await expect(black).toBeHidden();
+ await pastBlack.click();await expect(black).toBeVisible();await expect(group).toBeHidden();
+});
+
+test('newly inserted BLACK uses the same independent preview card',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ await page.locator('#block-b4 .insert-plus').click();await page.getByRole('menuitem',{name:'BLACK',exact:true}).click();
+ const card=page.locator('.black-cue-card').filter({hasText:'BLACK SCREEN'});
+ await expect(card).toHaveCount(1);await expect(card.locator('.black-cue-preview')).toBeVisible();
+ await expect(card.locator('.cue-tag')).toContainText('BLACK');
+ await card.locator('.cue-tag').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','black');
+ await expect(page.locator('.live-label')).toContainText('004 / 10');
+ await go(page).click();await expect(page.locator('.live-label')).toContainText('005 / 10');
+});
