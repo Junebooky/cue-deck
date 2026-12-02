@@ -582,3 +582,29 @@ test('opening image is raised equally in Program and audience without clipping a
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();const program=page.locator('.program-frame');await expect(program).toHaveAttribute('data-kind','opening');await expect.poll(async()=> (await geometry(program)).loaded).toBe(true);const p=await geometry(program);expect(p.center).toBeCloseTo(-.35,1);expect(p.bottom).toBeGreaterThan(0);expect(p.fit).toBe('contain');
  await page.addInitScript(()=>{window.deckAPI={outputState:async()=>({sequence:1,view:{kind:'opening',columns:[]},captionScale:100}),onOutput:()=>()=>{},ack:()=>{}}});await page.goto('/?mode=audience');const audience=page.locator('.audience-caption');await expect(audience).toHaveAttribute('data-kind','opening');await expect.poll(async()=> (await geometry(audience)).loaded).toBe(true);const q=await geometry(audience);expect(q.center).toBeCloseTo(-.35,1);expect(q.bottom).toBeGreaterThan(0);expect(q.fit).toBe('contain');
 });
+
+test('operator monitor names and conditional next vocal replace redundant trigger list',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ const monitors=page.locator('.monitors'),program=monitors.locator('.monitor-cue-header').nth(0),preview=monitors.locator('.monitor-cue-header').nth(1),lookahead=monitors.locator('.next-vocal-card');
+ await expect(monitors.locator('.trigger,.upnext')).toHaveCount(0);
+ await expect(preview).toContainText('시간 · 장소');
+ await expect(lookahead).toContainText('배우 A');
+ await page.locator('#block-b4 .block-text').click();
+ await expect(program.locator('.monitor-singer')).toHaveText(['배우 A']);
+ await expect(preview.locator('.monitor-singer')).toHaveText(['배우 A','배우 B']);
+ await expect(lookahead).toHaveCount(0);
+ await expect(monitors.locator('.program-frame .monitor-singer,.preview-frame .monitor-singer')).toHaveCount(0);
+ await go(page).click();
+ await expect(program.locator('.monitor-singer')).toHaveText(['배우 A','배우 B']);
+ await expect(preview).toHaveText('BLACK');
+ await expect(lookahead).toContainText('배우 B');
+ await expect(lookahead).toContainText('바람이 부는 아침');
+ await go(page).click();
+ await expect(program).toHaveText('BLACK');
+ await expect(preview).toContainText('시간 · 장소');
+ await page.locator('#block-b11 .block-text').click();
+ await expect(preview).toHaveText('마지막 큐 완료');
+ await expect(lookahead).toHaveCount(0);
+ await page.goto('/?mode=audience');
+ await expect(page.locator('.monitor-cue-header,.next-vocal-card')).toHaveCount(0);
+});

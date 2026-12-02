@@ -217,3 +217,21 @@
 .caption[data-kind="image"]{position:relative;background:#000;overflow:hidden}.caption[data-kind="image"] .caption-grid{display:none}.universal-cue-image{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;user-select:none;transform-origin:center}.universal-cue-controls{border:1px solid #435066;border-radius:10px;padding:10px;background:#191b20}.universal-cue-controls summary{cursor:pointer;font-weight:600;color:#cbd5e1}.universal-cue-fields{display:grid;gap:10px;margin-top:12px}.universal-cue-fields input[type=range]{accent-color:#6995e5}.cue-edit-icon,.cue-black-add,.universal-cue-fields button{transition:background-color 140ms ease,border-color 140ms ease,transform 100ms ease}.cue-edit-icon:active:not(:disabled),.cue-black-add:active:not(:disabled),.universal-cue-fields button:active:not(:disabled){transform:scale(.97)}@media(prefers-reduced-motion:reduce){.cue-edit-icon,.cue-black-add,.universal-cue-fields button{transition:none}}
 
 .cue-tag.cue-image,.mini-kind.cue-image{color:#f3cd8e}.cue-tag.cue-nar,.mini-kind.cue-nar{color:#c9a7f8}.cue-tag.cue-dialogue,.mini-kind.cue-dialogue{color:#cbd5e1}
+
+/* Audience-first operator monitors: stable metadata slot outside the 16:9 canvas. */
+.console .monitors{gap:8px}
+.console .monitors .monitor-label{align-items:center;flex-shrink:0}
+.console .monitors .monitor-cue-header{min-width:0;height:36px;display:flex;align-items:center;justify-content:center;padding:0 4%;margin-bottom:4px;background:#22252c;border:1px solid #343943;border-radius:7px}
+.console .monitors .monitor-cue-names{display:grid;align-items:center;text-align:center;gap:6px;width:100%;min-width:0;animation:cueMetadataIn 120ms ease-out both}
+.console .monitors .monitor-singer{font-size:17px;font-weight:750;line-height:1.2;color:#f1f3f6;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.console .monitors .monitor-event{font-size:12px;font-weight:650;letter-spacing:.05em;color:#a7afbc}
+.console .monitors .monitor-cue-header[data-kind="place"] .monitor-event{color:#a8dfbd}
+.console .monitors .operator-caption{transition:border-color 150ms ease,box-shadow 150ms ease}
+.console .monitors .next-vocal-card{flex-shrink:0;min-width:0;padding:10px 12px;border-radius:8px;border:1px solid #363c47;background:#22252c;display:grid;gap:7px;animation:cueMetadataIn 180ms ease-out both}
+.console .monitors .next-vocal-title{display:flex;justify-content:space-between;font-size:11px;color:#a7afbc;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.console .monitors .next-vocal-lanes{display:grid;gap:10px;min-width:0}
+.console .monitors .next-vocal-lane{display:grid;gap:3px;min-width:0}
+.console .monitors .next-vocal-lane b{font-size:16px;color:#f1f3f6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.console .monitors .next-vocal-lane span{font-size:12px;color:#c4cbd7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes cueMetadataIn{from{opacity:.72}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.console .monitors .monitor-cue-names,.console .monitors .next-vocal-card{animation:none}.console .monitors .operator-caption{transition:none}}

@@ -5,15 +5,19 @@ import {useCaptionFit} from './useCaptionFit.js';
 import {DEFAULT_FONT,captionFamily} from './caption-fonts.mjs';
 import {moveBoundary} from './caption-widths.mjs';
 import CueImage from './CueImage.jsx';
+import {monitorInfo} from './monitor-info.mjs';
 import {OpeningImage} from './OpeningImage.jsx';
-export default function OperatorCaption({view:sourceView,variant='preview',scale=DEFAULT_SCALE,exact=false,font=DEFAULT_FONT,ratios=null,onRatios=null,typography}){
+export default function OperatorCaption({view:sourceView,variant='preview',scale=DEFAULT_SCALE,exact=false,font=DEFAULT_FONT,ratios=null,onRatios=null,typography,showCueHeader=false,ended=false}){
  const view=useMemo(()=>presentCaption(sourceView),[sourceView]);
  const ref=useRef(null),content=useRef(null);
  const n=view.columns.length,rows=view.columns[0]?.lines.length||0;
  const fit=useCaptionFit(ref,content,view,scale,!exact&&view.kind==='place',font,ratios,typography);
  const drag=useRef(null);
  const boundary=(e,i)=>{const body=content.current?.getBoundingClientRect();if(!body||!body.width)return;onRatios?.(moveBoundary(drag.current?.ratios??fit.ratios,i,(e.clientX-body.left)/body.width*100))};
- return <div className="operator-caption-wrap"><div ref={ref} className={'caption monitor-caption operator-caption '+variant+'-frame'} data-kind={view.kind} data-scale={scale} data-relative={typography?.relative??100} data-font={font} data-ratios={fit.ratios.join(':')} data-wrap={fit.wrapped} data-lines={fit.lines} data-reduced={fit.reduced} data-risk={fit.tooSmall||fit.overflow} style={{fontFamily:captionFamily(font)}}>
+ const info=showCueHeader?monitorInfo(sourceView,ended):null;
+ const hasNames=info?.singers.some(s=>s.name);
+ const headerRatios=fit.ratios.length===info?.singers.length?fit.ratios.map(r=>'minmax(0,'+r+'fr)').join(' '):'repeat('+Math.max(1,info?.singers.length??1)+',minmax(0,1fr))';
+ return <div className="operator-caption-wrap">{info&&<div className="monitor-cue-header" data-kind={info.kind} aria-label={variant==='program'?'현재 송출 화자':'다음 송출 화자'}><div key={info.kind+':'+info.singers.map(s=>s.name).join('|')} className="monitor-cue-names" style={{gridTemplateColumns:hasNames?headerRatios:'minmax(0,1fr)'}}>{hasNames?info.singers.map((s,i)=><span className="monitor-singer" key={i} title={s.name||undefined}>{s.name}</span>):<span className="monitor-event">{info.label}</span>}</div></div>}<div ref={ref} className={'caption monitor-caption operator-caption '+variant+'-frame'} data-kind={view.kind} data-scale={scale} data-relative={typography?.relative??100} data-font={font} data-ratios={fit.ratios.join(':')} data-wrap={fit.wrapped} data-lines={fit.lines} data-reduced={fit.reduced} data-risk={fit.tooSmall||fit.overflow} style={{fontFamily:captionFamily(font)}}>
   {view.kind==='image'&&<CueImage image={view.image}/>} {view.kind==='opening'&&<OpeningImage yOffset={typography?.openingYOffset}/>}<div ref={content} className="caption-grid" style={{gridTemplateColumns:'repeat('+Math.max(n,1)+', minmax(0,1fr))'}}>
    {n>1&&view.columns.map((c,i)=><div key={'h'+i} className="caption-actor">{c.actor}</div>)}
    {Array.from({length:rows},(_,r)=>view.columns.map((c,i)=><div className="caption-cell" key={r+':'+i}>{c.lines[r]||'\u00a0'}</div>))}
