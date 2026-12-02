@@ -39,7 +39,7 @@ test('motion toggle persists and reduced motion still shows static marker',async
 test('rail checkpoints follow real cards, current and past status, and scroll alignment',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  const rail=page.locator('.cue-spotlight-layer'),dots=rail.locator('.spotlight-checkpoint');
- await expect(dots.first()).toBeVisible();await expect(rail.locator('.spotlight-marker')).toBeHidden();
+ await expect(dots.first()).toBeVisible();await expect(rail.locator('.spotlight-checkpoint[data-status="current"]')).toHaveAttribute('data-checkpoint','block-opening-card');
  await page.locator('.transport .go').click();
  const current=rail.locator('.spotlight-checkpoint[data-status="current"]');
  await expect(current).toHaveAttribute('data-checkpoint','block-b1');
@@ -56,8 +56,10 @@ test('rail checkpoints follow real cards, current and past status, and scroll al
 test('visible SVG effects replay on cue changes, with simultaneous scene milestones',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  const light=page.locator('.cue-spotlight-layer');
+ await expect(light.locator('.spotlight-effect-icon[data-effect="opening-iris"]')).toHaveCount(1);
  await page.locator('.transport .go').click();
  await expect(light.locator('[data-effect="location-reveal"].spotlight-effect-icon')).toHaveAttribute('src',/location-reveal\.svg\?play=/);
+ await expect.poll(()=>light.locator('[data-effect="location-reveal"].spotlight-effect-icon').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
  await page.keyboard.press('ArrowRight');await expect(light.locator('.spotlight-effect-icon[data-effect="black-curtain"]')).toHaveCount(1);
  await page.keyboard.press('ArrowRight');await expect(light.locator('.spotlight-effect-icon[data-effect="focus-lock"]')).toHaveCount(1);
  await page.locator('#block-b5 .cue-tag').click();await expect(light.locator('.spotlight-effect-icon[data-effect="duet-beam"]')).toHaveCount(1);
@@ -67,4 +69,14 @@ test('visible SVG effects replay on cue changes, with simultaneous scene milesto
  const gallery=page.locator('.motion-gallery-grid');await expect(gallery.getByRole('button')).toHaveCount(9);
  await gallery.getByRole('button',{name:'이미지 등장 애니메이션 재생'}).click();await expect(gallery.getByRole('button',{name:'이미지 등장 애니메이션 재생'}).locator('img')).toHaveAttribute('src',/image-reveal\.svg\?play=/);
  await expect(page.locator('.live-label')).toContainText('009 / 9');
+});
+
+
+test('inserted image triggers its own effect without changing audience playback',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ await page.locator('#block-b4 .insert-plus').click();await page.getByRole('menuitem',{name:'이미지',exact:true}).click();
+ await page.getByRole('dialog',{name:'큐 추가'}).getByRole('button',{name:'추가',exact:true}).click();
+ const card=page.locator('.inserted-cue').filter({has:page.locator('.script-image-preview')});await expect(card).toHaveCount(1);
+ await card.locator('.cue-tag').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','image');
+ await expect(page.locator('.spotlight-effect-icon[data-effect="image-reveal"]')).toHaveCount(1);
 });

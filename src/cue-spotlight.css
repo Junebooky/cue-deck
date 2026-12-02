@@ -16,7 +16,7 @@
 .spotlight-burst{position:absolute;left:40px;top:10px;width:48px;height:48px;display:flex;align-items:center;justify-content:center}
 .spotlight-effect-icon{position:absolute;inset:0;width:48px;height:48px;object-fit:contain;filter:drop-shadow(0 2px 3px #000b)}
 .spotlight-effect-icon:nth-child(2){left:0;top:36px;width:40px;height:40px}
-.spotlight-effect-icon:nth-child(3){left:0;top:-36px;width:40px;height:40px}
+.spotlight-effect-icon:nth-child(3){left:0;top:72px;width:40px;height:40px}
 .spotlight-effects .spotlight-marker{width:90px}
 .spotlight-effects .spotlight-card-light{left:45px;width:46px}
 .motion-gallery{font-size:12px;color:#d9c8aa}
