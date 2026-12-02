@@ -5,6 +5,7 @@ test('PROGRAM fireworks replay only when confirmed cue count increases',async({p
  await expect(burst).toHaveCount(0);await go.click();await expect(count).toContainText('001 / 9');await expect(burst).toHaveAttribute('data-burst','1');
  await expect.poll(()=>burst.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
  await go.click();await expect(count).toContainText('002 / 9');await expect(burst).toHaveAttribute('data-burst','2');
+ await page.keyboard.press('ArrowLeft');await expect(page.locator('.cue-spotlight-layer')).toHaveAttribute('data-target','b2');await expect(burst).toHaveAttribute('data-burst','2');
  await page.keyboard.press('ArrowLeft');await expect(count).toContainText('001 / 9');await expect(burst).toHaveCount(0);
  await go.click();await expect(burst).toHaveAttribute('data-burst','3');
  await page.keyboard.press('b');await expect(burst).toHaveAttribute('data-burst','3');
