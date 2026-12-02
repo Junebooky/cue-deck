@@ -1,3 +1,4 @@
+import {validImportTime} from './library-timestamps.mjs';
 import {validatePackage,openingPlayback} from './model.mjs';
 import {applyShowEdit,showEditLabel,readWorkingDeck,assertEditBase} from './cue-editor.mjs';
 import {readHistory,recordShowChange} from './show-history.mjs';
@@ -28,14 +29,14 @@ const get=key=>access('readonly',s=>s.get(key));
 const put=(key,value)=>access('readwrite',s=>s.put(value,key));
 export async function readLibrary(includeWorking=true){
  const saved=await get('versions');
- const versions=new Map([['demo',validatePackage(demo)]]);
- for(const item of Array.isArray(saved)?saved:[]){try{if(item.id!=='demo')versions.set(item.id,validatePackage(item.deck))}catch{}}
+ const versions=new Map([['demo',validatePackage(demo)]]),importTimes=new Map();
+ for(const item of Array.isArray(saved)?saved:[]){try{if(item.id!=='demo'){versions.set(item.id,validatePackage(item.deck));if(validImportTime(item.importedAt))importTimes.set(item.id,item.importedAt)}}catch{}}
  if(includeWorking)for(const [id,base] of versions){const working=await get('working:'+id);if(working!==undefined)versions.set(id,readWorkingDeck(base,working.current))}
  const selected=await get('active');
- return {versions,active:versions.has(selected)?selected:'demo'};
+ return {versions,importTimes,active:versions.has(selected)?selected:'demo'};
 }
 function snapshot(lib,previous,reset=false){
- return {...previous,revision:previous.revision+1,active:lib.active,deck:lib.versions.get(lib.active),state:reset?{...openingPlayback(),sequence:previous.state.sequence+1}:previous.state,versions:[...lib.versions].map(([id,d])=>({id,title:d.title,revision:d.revision,count:d.frames.length}))};
+ return {...previous,revision:previous.revision+1,active:lib.active,deck:lib.versions.get(lib.active),state:reset?{...openingPlayback(),sequence:previous.state.sequence+1}:previous.state,versions:[...lib.versions].map(([id,d])=>({id,title:d.title,revision:d.revision,count:d.frames.length,importedAt:lib.importTimes.get(id)??null}))};
 }
 export async function saveBrowserWidths(active,overrides,previous){return saveWorking(active,previous,null,overrides)}
 export async function saveBrowserStyle(active,value,previous){return saveWorking(active,previous,value,null)}
@@ -48,8 +49,8 @@ export async function importBrowserDeck(file,previous){
  const deck=validatePackage(JSON.parse(raw.replace(/^\uFEFF/,'')));readPerformance(deck);readHistory(deck);validateNumberTitles(deck);
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
  const id=Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
- const lib=await readLibrary(false);if(!lib.versions.has(id))lib.versions.set(id,deck);
- await put('versions',[...lib.versions].filter(([k])=>k!=='demo').map(([id,deck])=>({id,deck})));
+ const lib=await readLibrary(false);if(!lib.versions.has(id)){lib.versions.set(id,deck);lib.importTimes.set(id,Date.now())}
+ await put('versions',[...lib.versions].filter(([k])=>k!=='demo').map(([id,deck])=>({id,deck,importedAt:lib.importTimes.get(id)??null})));
  return withWidths(snapshot(await readLibrary(),previous));
 }
 export async function editBrowserCue(expected,patch,previous){return saveWorking(expected,previous,null,null,patch)}

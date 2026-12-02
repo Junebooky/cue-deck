@@ -57,7 +57,7 @@ try{
   await captionCount(2);
   assert.equal((await page.evaluate(()=>window.deckAPI.state())).state.index,2);
   const baseStyle=await page.evaluate(()=>window.deckAPI.state());
-  await page.getByRole('button',{name:'PROGRAM 자막 스타일'}).click();
+  await page.getByRole('button',{name:/^관객 자막 스타일 \d+%$/}).click();
   const liveStyle=page.locator('.caption-style-dialog');
   await liveStyle.getByLabel('수직 위치',{exact:true}).fill('-20');
   await page.waitForFunction(()=>Math.abs(Number(document.querySelector('.program-frame .caption-grid')?.dataset.yOffset)+20)<.1);
