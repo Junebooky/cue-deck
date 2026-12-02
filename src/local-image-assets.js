@@ -3,12 +3,14 @@ const cache=new Map();
 function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open('cue-deck-image-assets',1);r.onupgradeneeded=()=>r.result.createObjectStore('images');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 async function stored(path,bytes){const d=await db();try{return await new Promise((resolve,reject)=>{const tx=d.transaction('images',bytes?'readwrite':'readonly'),s=tx.objectStore('images'),r=bytes?s.put(bytes,path):s.get(path);let result;r.onsuccess=()=>{result=r.result};tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}finally{d.close()}}
 function decode(url){const image=new Image();image.src=url;return image.decode().then(()=>url)}
+// The application CSP allows data: images, but deliberately forbids blob: URLs.
+function dataURL(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error||Error('이미지 읽기 실패'));r.onabort=()=>reject(Error('이미지 읽기 취소'));r.readAsDataURL(blob)})}
 async function localURL(path){
  const bytes=window.deckAPI?.readImageAsset?await window.deckAPI.readImageAsset(path):await stored(path);
  if(!bytes)throw Error('저장된 이미지 파일이 없습니다.');
  const b=new Uint8Array(bytes),type=imageType(b);if(!path.endsWith('.'+type.ext))throw Error('이미지 형식 오류');
  const blob=new Blob([b],{type:type.mime});
- return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(blob)});
+ return dataURL(blob);
 }
 export function bundledURL(path){return new URL(path.split('/').map(encodeURIComponent).join('/'),document.baseURI).href}
 export function imageURL(path){return assetPattern.test(path)?cache.get(path)?.url:bundledURL(path)}
@@ -19,8 +21,9 @@ export function prepareImage(path){
 }
 export async function uploadImage(file){
  if(!file||file.size>MAX_IMAGE_BYTES||file.size<12)throw Error('최대 10MB의 PNG, JPG, WebP 파일을 선택하세요.');
- const bytes=new Uint8Array(await file.arrayBuffer()),type=imageType(bytes),url=URL.createObjectURL(new Blob([bytes],{type:type.mime}));
- try{await decode(url)}finally{URL.revokeObjectURL(url)}
+ const bytes=new Uint8Array(await file.arrayBuffer()),type=imageType(bytes);
+ // Decode before saving so corrupt raster files never enter the local library.
+ await decode(await dataURL(new Blob([bytes],{type:type.mime})));
  let path;
  if(window.deckAPI?.saveImageAsset)path=await window.deckAPI.saveImageAsset(bytes);
  else{const digest=await crypto.subtle.digest('SHA-256',bytes),hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');path='image/uploaded-'+hash+'.'+type.ext;await stored(path,bytes)}

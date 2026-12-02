@@ -514,7 +514,7 @@ test('insert independent solo and duet cards, search, send and persist without n
  const cards=page.locator('[data-inserted-cue]');await expect(cards).toHaveCount(1);await expect(page.locator('.live-label')).toContainText('/ 10');
  await cards.first().getByRole('button',{name:'큐 004 다음 카드 추가',exact:true}).click();await page.getByRole('menuitem',{name:'자막',exact:true}).click();
  dlg=page.getByRole('dialog',{name:'큐 추가'});await dlg.getByRole('button',{name:'+ 동시 가창',exact:true}).click();
- await dlg.getByLabel('왼쪽 배우').fill('A');await dlg.getByLabel('오른쪽 배우').fill('B');
+ await dlg.getByRole('combobox',{name:'왼쪽 배우',exact:true}).fill('A');await dlg.getByRole('combobox',{name:'오른쪽 배우',exact:true}).fill('B');
  await dlg.getByRole('textbox',{name:'추가 가사',exact:true}).fill('왼쪽 가사\n둘째 줄');await dlg.getByRole('textbox',{name:'두 번째 가사'}).fill('오른쪽 가사');
  await expect(dlg.locator('.preview-frame')).toHaveAttribute('data-kind','overlap');await dlg.getByLabel('좌우 자막 너비').fill('60');await dlg.getByRole('button',{name:'추가',exact:true}).click();await expect(dlg).toHaveCount(0);await expect(cards).toHaveCount(2);
  await page.getByRole('textbox',{name:'대사 · 가사 검색'}).fill('새로운 삽입 가사');await expect(cards.first()).toHaveClass(/active-hit/);
@@ -689,3 +689,13 @@ test('operator and audience typography are independent before a show and after r
 test('contextual PROGRAM style only exposes the selected content controls',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.getByRole('button',{name:'PROGRAM 로고 설정'}).click();const dlg=page.getByRole('dialog');await expect(dlg.getByRole('slider',{name:'오프닝 로고 크기'})).toBeVisible();await expect(dlg.getByRole('slider',{name:'관객 자막 크기'})).toHaveCount(0);await dlg.getByRole('button',{name:'취소'}).click();await page.locator('#block-b4 .block-text').click();await page.getByRole('button',{name:/^관객 자막 스타일 \d+%$/}).click();await expect(dlg.getByRole('slider',{name:'관객 자막 크기'})).toBeVisible();await expect(dlg.getByRole('slider',{name:'오프닝 로고 위치'})).toHaveCount(0);await dlg.getByRole('button',{name:'취소'}).click();});
 
 test('only one audience typography action while keeping contextual logo editing',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await expect(page.getByRole('button',{name:/^관객 자막 스타일 \d+%$/})).toHaveCount(1);await expect(page.getByRole('button',{name:'PROGRAM 로고 설정'})).toBeVisible();await page.locator('#block-b4 .block-text').click();await expect(page.locator('.program-live-style')).toHaveCount(0);await expect(page.getByRole('button',{name:/^관객 자막 스타일 \d+%$/})).toHaveCount(1);});
+
+
+test('insertion notification remains actionable without covering transport controls',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ await page.locator('#block-b4 .insert-plus').click();await page.getByRole('menuitem',{name:'BLACK',exact:true}).click();
+ const toast=page.locator('.insert-toast');await expect(toast).toBeVisible();
+ const transport=page.locator('.transport');const a=await toast.boundingBox(),b=await transport.boundingBox();expect(a.y+a.height).toBeLessThanOrEqual(b.y);
+ await go(page).click();await expect(page.locator('.live-label')).toContainText('001 / 10');
+ await expect(toast.getByRole('button',{name:'실행 취소',exact:true})).toBeEnabled();await toast.getByRole('button',{name:'추가 알림 닫기'}).click();await expect(toast).toHaveCount(0);
+});

@@ -252,8 +252,8 @@
 .position-cue-editor .operator-caption-wrap{max-width:400px;margin:auto}
 .split-review{display:grid;gap:8px;padding:10px;border:1px solid #5b6473;border-radius:8px}
 .split-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.insert-toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid #485569;background:#262d38;border-radius:9px;box-shadow:0 6px 20px #0006;font-size:13px;animation:insertMenuIn 150ms ease-out}
-.insert-toast button{padding:4px 8px}
+.insert-toast{position:relative;flex-shrink:0;align-self:center;max-width:100%;display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid #485569;background:#262d38;border-radius:9px;box-shadow:0 6px 20px #0006;font-size:13px;animation:cueToastIn 150ms ease-out}@keyframes cueToastIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+.insert-toast button{padding:4px 8px;flex-shrink:0}.insert-toast span{min-width:0;overflow-wrap:anywhere}
 @keyframes insertMenuIn{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.console .insert-plus{transition:none}.insert-popover,.insert-toast{animation:none}}
 
