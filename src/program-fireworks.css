@@ -1,7 +1,0 @@
-/* Small, fixed-size decorative slot next to the confirmed PROGRAM counter. */
-.program-cue-count{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;vertical-align:middle}
-.program-fireworks-slot{position:relative;display:inline-block;flex:0 0 32px;width:32px;height:23px;vertical-align:middle;pointer-events:none}
-.program-fireworks-burst{position:absolute;width:36px;height:36px;left:-2px;top:50%;transform:translateY(-50%);object-fit:contain;pointer-events:none;animation:program-burst-fade 680ms ease-out both}
-@keyframes program-burst-fade{0%{opacity:0}12%,64%{opacity:1}100%{opacity:0}}
-.program-fireworks-settings{border-top:1px solid #41454d;padding-top:10px;margin-top:10px}
-@media(prefers-reduced-motion:reduce){.program-fireworks-slot{display:none}}

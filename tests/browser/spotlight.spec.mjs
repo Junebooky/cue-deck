@@ -24,7 +24,7 @@ test('motion toggle persists and reduced motion still shows static marker',async
  await page.locator('.transport .go').click();
  await expect(page.locator('.cue-spotlight-layer')).toBeVisible();
  await page.getByRole('button',{name:'스크롤',exact:true}).click();
- await page.getByRole('button',{name:'무대 조명 효과'}).click();
+ await page.getByRole('button',{name:'스포트라이트'}).click();
  await expect(page.locator('.cue-spotlight-layer')).toHaveCount(0);
  await page.getByRole('button',{name:'닫기',exact:true}).click();
  await page.reload();
@@ -32,7 +32,7 @@ test('motion toggle persists and reduced motion still shows static marker',async
  await page.locator('.transport .go').click();
  await expect(page.locator('.cue-spotlight-layer')).toHaveCount(0);
  await page.getByRole('button',{name:'스크롤',exact:true}).click();
- await expect(page.getByRole('button',{name:'무대 조명 효과'})).toHaveAttribute('aria-pressed','false');
+ await expect(page.getByRole('button',{name:'스포트라이트'})).toHaveAttribute('aria-pressed','false');
 });
 
 
@@ -53,30 +53,18 @@ test('rail checkpoints follow real cards, current and past status, and scroll al
 });
 
 
-test('visible SVG effects replay on cue changes, with simultaneous scene milestones',async({page})=>{
+test('spotlight is the only motion graphic; cue effects and fireworks are removed',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  const light=page.locator('.cue-spotlight-layer');
- await expect(light.locator('.spotlight-effect-icon[data-effect="opening-iris"]')).toHaveCount(1);
- await page.locator('.transport .go').click();
- await expect(light.locator('[data-effect="location-reveal"].spotlight-effect-icon')).toHaveAttribute('src',/location-reveal\.svg\?play=/);
- await expect.poll(()=>light.locator('[data-effect="location-reveal"].spotlight-effect-icon').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
- await page.keyboard.press('ArrowRight');await expect(light.locator('.spotlight-effect-icon[data-effect="black-curtain"]')).toHaveCount(1);
- await page.keyboard.press('ArrowRight');await expect(light.locator('.spotlight-effect-icon[data-effect="focus-lock"]')).toHaveCount(1);
- await page.locator('#block-b5 .cue-tag').click();await expect(light.locator('.spotlight-effect-icon[data-effect="duet-beam"]')).toHaveCount(1);
- await page.locator('#block-b8 .cue-tag').click();await expect(light.locator('.spotlight-effect-icon[data-effect="location-reveal"]')).toHaveCount(1);await expect(light.locator('.spotlight-effect-icon[data-effect="scene-checkpoint"]')).toHaveCount(1);
- await page.locator('#block-b11 .cue-tag').click();await expect(light.locator('.spotlight-effect-icon[data-effect="finale-star"]')).toHaveCount(1);
- await page.getByRole('button',{name:'스크롤',exact:true}).click();await page.getByText('SVG 애니메이션 9종 미리보기').click();
- const gallery=page.locator('.motion-gallery-grid');await expect(gallery.getByRole('button')).toHaveCount(9);
- await gallery.getByRole('button',{name:'이미지 등장 애니메이션 재생'}).click();await expect(gallery.getByRole('button',{name:'이미지 등장 애니메이션 재생'}).locator('img')).toHaveAttribute('src',/image-reveal\.svg\?play=/);
- await expect(page.locator('.live-label')).toContainText('009 / 9');
-});
-
-
-test('inserted image triggers its own effect without changing audience playback',async({page})=>{
- await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
- await page.locator('#block-b4 .insert-plus').click();await page.getByRole('menuitem',{name:'이미지',exact:true}).click();
- await page.getByRole('dialog',{name:'큐 추가'}).getByRole('button',{name:'추가',exact:true}).click();
- const card=page.locator('.inserted-cue').filter({has:page.locator('.script-image-preview')});await expect(card).toHaveCount(1);
- await card.locator('.cue-tag').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','image');
- await expect(page.locator('.spotlight-effect-icon[data-effect="image-reveal"]')).toHaveCount(1);
+ await expect(page.locator('.spotlight-effect-icon,.motion-gallery,.program-fireworks-slot')).toHaveCount(0);
+ await page.locator('.transport .go').click();await expect(light).toHaveAttribute('data-target','b1');
+ await page.keyboard.press('ArrowRight');await expect(light).toHaveAttribute('data-target','b2');
+ await page.keyboard.press('ArrowRight');await expect(light).toHaveAttribute('data-target','b3');
+ await expect(page.locator('.spotlight-effect-icon,.motion-gallery,.program-fireworks-slot')).toHaveCount(0);
+ await page.getByRole('button',{name:'스크롤',exact:true}).click();
+ await expect(page.getByRole('button',{name:'스포트라이트'})).toBeVisible();
+ await expect(page.getByRole('slider',{name:'조명 이동 속도'})).toBeVisible();
+ await expect(page.getByText('카드 유형별 SVG 효과')).toHaveCount(0);
+ await expect(page.getByText('PROGRAM 폭죽 효과')).toHaveCount(0);
+ await expect(page.getByText('SVG 애니메이션 9종 미리보기')).toHaveCount(0);
 });
