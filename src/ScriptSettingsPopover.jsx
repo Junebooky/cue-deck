@@ -1,0 +1,37 @@
+import React,{useLayoutEffect,useRef,useState} from 'react';
+import {MIN_READER_FONT,MAX_READER_FONT,defaultPrefs} from './operator-navigation.mjs';
+
+// Non-modal reader preferences. Never issues playback commands.
+export default function ScriptSettingsPopover({anchor,prefs,setPref,onClose}){
+ const panel=useRef(null),closeRef=useRef(onClose),[position,setPosition]=useState(null);
+ closeRef.current=onClose;
+ useLayoutEffect(()=>{
+  const el=panel.current;if(!el||!anchor?.isConnected)return;
+  const update=()=>{
+   if(!anchor.isConnected||anchor.getBoundingClientRect().width===0){closeRef.current();return}
+   const rect=anchor.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight,gap=8,edge=8;
+   // Use the neighboring monitor column when possible to keep SCRIPT unobscured.
+   const rightFits=window.innerWidth-rect.right>=w+gap+edge;
+   const left=Math.max(edge,Math.min(rightFits?rect.right+gap:rect.right-w,window.innerWidth-w-edge));
+   const top=Math.max(edge,Math.min(rect.bottom+gap,window.innerHeight-h-edge));
+   setPosition(old=>old&&old.left===left&&old.top===top?old:{left,top});
+  };
+  update();
+  const outside=e=>{if(!el.contains(e.target)&&!anchor.contains(e.target))closeRef.current()};
+  document.addEventListener('pointerdown',outside,true);
+  window.addEventListener('resize',update);
+  const observer=new ResizeObserver(update);observer.observe(el);observer.observe(anchor);
+  return()=>{document.removeEventListener('pointerdown',outside,true);window.removeEventListener('resize',update);observer.disconnect()};
+ },[anchor]);
+ const size=prefs.fontSize;
+ return <section ref={panel} id="script-settings-popover" className="script-settings-popover operator-settings compact-operator-settings" role="dialog" aria-label="운영 설정" aria-modal="false" style={position?{left:position.left,top:position.top}:{visibility:'hidden',left:0,top:0}}>
+  <header className="script-settings-heading"><strong>대본 설정</strong><button type="button" aria-label="닫기" title="닫기 (ESC)" onClick={onClose}>×</button></header>
+  <section className="operator-settings-section">
+   <div className="operator-settings-row"><span>대본 글자 크기</span><div className="reader-font-control"><button type="button" aria-label="대본 글자 작게" disabled={size<=MIN_READER_FONT} onClick={()=>setPref('fontSize',size-1)}>A−</button><button type="button" aria-label="대본 글자 크기 초기화" title="기본 글자 크기로 복원" onClick={()=>setPref('fontSize',defaultPrefs.fontSize)}>{size}px</button><button type="button" aria-label="대본 글자 크게" disabled={size>=MAX_READER_FONT} onClick={()=>setPref('fontSize',size+1)}>A+</button></div></div>
+   <input className="reader-size-slider" type="range" aria-label="대본 글자 크기" min={MIN_READER_FONT} max={MAX_READER_FONT} step="1" value={size} onChange={e=>setPref('fontSize',Number(e.target.value))}/>
+   <div className="operator-setting-title">자동 스크롤 위치</div>
+   <div className="operator-anchor-options" role="group" aria-label="자동 스크롤 위치">{[['top','상단'],['ten','10%'],['center','중앙']].map(([v,label])=><button type="button" key={v} aria-pressed={prefs.followAnchor===v} onClick={()=>setPref('followAnchor',v)}>{label}</button>)}</div>
+  </section>
+  <section className="operator-settings-section compact-spotlight"><div className="operator-settings-row spotlight-control-row"><span className="compact-spotlight-title"><img src={import.meta.env.BASE_URL+"animations/cinematic-spotlight.svg"} alt=""/><b>스포트라이트</b></span><button type="button" className="compact-switch" aria-label="스포트라이트" aria-pressed={prefs.motionEnabled} onClick={()=>setPref("motionEnabled",!prefs.motionEnabled)}><span aria-hidden="true"/>{prefs.motionEnabled?"ON":"OFF"}</button></div>{prefs.motionEnabled&&<label className="compact-speed"><span>이동 속도</span><input type="range" aria-label="조명 이동 속도" min="120" max="500" step="20" value={prefs.motionSpeed} onChange={e=>setPref("motionSpeed",Number(e.target.value))}/><output>{prefs.motionSpeed}ms</output></label>}</section>
+ </section>
+}

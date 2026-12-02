@@ -23,7 +23,7 @@ test('direct card click sends immediately and resumes sequential preview, black 
 });
 test('panel resizing and reader size persist across reload without FOLLOW toggle',async({page})=>{
  await page.goto('/');const splitter=page.getByRole('separator',{name:'장면 패널 너비'});await splitter.focus();await page.keyboard.press('ArrowRight');await expect(splitter).toHaveAttribute('aria-valuenow','212');
- await expect(page.getByRole('button',{name:/FOLLOW (ON|OFF)/})).toHaveCount(0);await page.getByRole('button',{name:'대본 설정',exact:true}).click();await page.getByRole('button',{name:'대본 글자 크게'}).click();await page.getByRole('button',{name:'완료',exact:true}).click();
+ await expect(page.getByRole('button',{name:/FOLLOW (ON|OFF)/})).toHaveCount(0);await page.getByRole('button',{name:'대본 설정',exact:true}).click();await page.getByRole('button',{name:'대본 글자 크게'}).click();await page.getByRole('button',{name:'닫기',exact:true}).click();
  await page.reload();await expect(page.getByRole('button',{name:/FOLLOW (ON|OFF)/})).toHaveCount(0);await expect(page.locator('.script-scroll')).toHaveCSS('font-size','18px');await expect(splitter).toHaveAttribute('aria-valuenow','212');
 });
 
@@ -170,7 +170,7 @@ test('A minus reaches 9px dense reader, reduces card height, persists and leaves
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await go(page).click();
  const card=page.locator('#block-b4');const height=await card.evaluate(e=>e.getBoundingClientRect().height);const program=page.locator('.program-frame .caption-grid');const captionSize=await program.evaluate(e=>getComputedStyle(e).fontSize);
  await page.getByRole('button',{name:'대본 설정',exact:true}).click();const minus=page.getByRole('button',{name:'대본 글자 작게'});for(let i=0;i<8;i++)await minus.click();await expect(minus).toBeDisabled();await expect(page.locator('.script-scroll')).toHaveCSS('font-size','9px');await expect(page.locator('.script-scroll')).toHaveClass(/reader-dense/);expect(await card.evaluate(e=>e.getBoundingClientRect().height)).toBeLessThan(height);await expect(program).toHaveCSS('font-size',captionSize);
- await page.reload();await expect(page.locator('.script-scroll')).toHaveCSS('font-size','9px');await page.getByRole('button',{name:'대본 설정',exact:true}).click();await page.getByRole('button',{name:'대본 글자 크기 초기화'}).click();await page.getByRole('button',{name:'완료',exact:true}).click();await expect(page.locator('.script-scroll')).toHaveCSS('font-size','17px');await expect(page.locator('.script-scroll')).not.toHaveClass(/reader-dense/);
+ await page.reload();await expect(page.locator('.script-scroll')).toHaveCSS('font-size','9px');await page.getByRole('button',{name:'대본 설정',exact:true}).click();await page.getByRole('button',{name:'대본 글자 크기 초기화'}).click();await page.getByRole('button',{name:'닫기',exact:true}).click();await expect(page.locator('.script-scroll')).toHaveCSS('font-size','17px');await expect(page.locator('.script-scroll')).not.toHaveClass(/reader-dense/);
 });
 
 test('past units compress by reading position, expand without playback and reopen on reverse or search',async({page})=>{
@@ -245,7 +245,7 @@ test('performance focus is automatic, gives script more room, preserves output a
  await page.getByRole('button',{name:'일반 모드',exact:true}).click();await expect(page.locator('.top')).toBeVisible();await expect(page.locator('.scenes')).toBeVisible();await page.getByRole('button',{name:'집중 모드',exact:true}).click();await expect(page.locator('.scenes')).toHaveCount(0);
  await page.getByRole('button',{name:'장면 패널'}).click();await expect(page.locator('.scenes')).toBeVisible();await page.getByRole('button',{name:'장면 패널'}).click();await expect(page.locator('.scenes')).toHaveCount(0);
  await page.keyboard.press('Control+f');await expect(page.getByRole('textbox',{name:'대사 · 가사 검색'})).toBeFocused();await page.keyboard.press('Escape');await expect(page.getByRole('textbox',{name:'대사 · 가사 검색'})).toBeHidden();
- await page.getByRole('button',{name:'운영 설정',exact:true}).click();await page.getByRole('button',{name:'10%',exact:true}).click();await page.getByRole('button',{name:'완료',exact:true}).click();
+ await page.getByRole('button',{name:'운영 설정',exact:true}).click();await page.getByRole('button',{name:'10%',exact:true}).click();await page.getByRole('button',{name:'닫기',exact:true}).click();
  await expect(program).toHaveText(original);expect(await page.evaluate(()=>window.playbackCalls)).toBe(0);
  await page.keyboard.press('Escape');await page.getByRole('button',{name:'공연 종료 · Enter'}).click();await expect(page.locator('.top')).toBeVisible();await expect(page.locator('.scenes')).toBeVisible();await expect(page.locator('.console')).not.toHaveClass(/performance-focus/);
  await page.getByRole('button',{name:'대본 설정',exact:true}).click();await expect(page.getByRole('button',{name:'10%',exact:true})).toHaveAttribute('aria-pressed','true');
@@ -256,7 +256,7 @@ test('look ahead anchors current read or cue near top in ordinary rehearsal, inc
  await page.keyboard.press('ArrowRight');await expect(page.locator('.live-label')).toContainText('001 / 9');await page.keyboard.press('ArrowRight');await expect(page.locator('#block-b2')).toHaveClass(/reading-hold/);await nearTop('#block-b2');
  await page.keyboard.press('ArrowRight');await expect(page.locator('.live-label')).toContainText('002 / 9');await page.keyboard.press('ArrowRight');await expect(page.locator('.live-label')).toContainText('003 / 9');await nearTop('#block-b4');
  await page.getByRole('button',{name:'넘버 검색',exact:true}).click();const dialog=page.getByRole('dialog',{name:'넘버 검색'});await dialog.getByRole('searchbox').fill('M03');await dialog.getByRole('searchbox').press('Enter');await expect(dialog).toHaveCount(0);await page.locator('#block-b11 .block-text').click();await expect(page.locator('.live-label')).toContainText('009 / 9');await nearTop('.script-scroll .block.live');
- await page.getByRole('button',{name:'대본 설정',exact:true}).click();await page.getByRole('button',{name:'중앙',exact:true}).click();await page.getByRole('button',{name:'완료',exact:true}).click();await page.reload();await page.getByRole('button',{name:'대본 설정',exact:true}).click();await expect(page.getByRole('button',{name:'중앙',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'대본 설정',exact:true}).click();await page.getByRole('button',{name:'중앙',exact:true}).click();await page.getByRole('button',{name:'닫기',exact:true}).click();await page.reload();await page.getByRole('button',{name:'대본 설정',exact:true}).click();await expect(page.getByRole('button',{name:'중앙',exact:true})).toHaveAttribute('aria-pressed','true');
 });
 
 test('single-active duet expands to the ordinary lyric layout in program and preview',async({page})=>{
@@ -774,4 +774,19 @@ test('script header has only two compact controls and edits are protected before
  await dlg.getByRole('button',{name:'취소',exact:true}).click();await warning.getByRole('button',{name:'변경 버리기'}).click();await expect(dlg).toHaveCount(0);
 });
 
-test('script settings contain only reader and spotlight controls; notes remain directly accessible',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await expect(page.locator('.script-header-actions button')).toHaveCount(1);await page.getByRole('button',{name:'대본 설정',exact:true}).click();const dlg=page.getByRole('dialog',{name:'운영 설정'});await expect(dlg.getByRole('group',{name:'자동 스크롤 위치'})).toBeVisible();await expect(dlg.getByRole('button',{name:'대본 글자 작게'})).toBeVisible();await expect(dlg.getByRole('button',{name:'스포트라이트'})).toBeVisible();await expect(dlg.getByRole('button',{name:'운영자 자막 스타일'})).toHaveCount(0);await expect(dlg.getByRole('button',{name:'오류 기록 보기'})).toHaveCount(0);await expect(dlg.getByText('대본 탐색 · 유형 안내')).toHaveCount(0);await dlg.getByRole('button',{name:'완료'}).click();await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible()});
+test('script settings contain only reader and spotlight controls; notes remain directly accessible',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await expect(page.locator('.script-header-actions button')).toHaveCount(1);await page.getByRole('button',{name:'대본 설정',exact:true}).click();const dlg=page.getByRole('dialog',{name:'운영 설정'});await expect(dlg.getByRole('group',{name:'자동 스크롤 위치'})).toBeVisible();await expect(dlg.getByRole('button',{name:'대본 글자 작게'})).toBeVisible();await expect(dlg.getByRole('button',{name:'스포트라이트'})).toBeVisible();await expect(dlg.getByRole('button',{name:'운영자 자막 스타일'})).toHaveCount(0);await expect(dlg.getByRole('button',{name:'오류 기록 보기'})).toHaveCount(0);await expect(dlg.getByText('대본 탐색 · 유형 안내')).toHaveCount(0);await dlg.getByRole('button',{name:'닫기'}).click();await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible()});
+
+test('anchored reader settings resize real cards without modal or changing playback',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ await page.locator('#block-b4 .block-text').click();
+ const progress=page.locator('.live-label'),before=await progress.innerText();
+ const trigger=page.getByRole('button',{name:'대본 설정',exact:true}),card=page.locator('#block-b4'),height=await card.evaluate(el=>el.getBoundingClientRect().height);
+ await trigger.click();const pop=page.getByRole('dialog',{name:'운영 설정'});
+ await expect(pop).toBeVisible();await expect(pop).toHaveAttribute('aria-modal','false');await expect(page.locator('.overlay')).toHaveCount(0);await expect(trigger).toHaveAttribute('aria-expanded','true');
+ await pop.getByRole('slider',{name:'대본 글자 크기',exact:true}).fill('24');await expect(page.locator('.script-scroll')).toHaveCSS('font-size','24px');
+ await expect.poll(()=>card.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThan(height);await expect(card).toBeInViewport();await expect(progress).toHaveText(before);
+ await expect(pop.getByRole('button',{name:'완료',exact:true})).toHaveCount(0);
+ await page.keyboard.press('Escape');await expect(pop).toHaveCount(0);await expect(progress).toHaveText(before);
+ await page.reload();await expect(page.locator('.script-scroll')).toHaveCSS('font-size','24px');await trigger.click();await trigger.click();await expect(pop).toHaveCount(0);
+ await trigger.click();await page.locator('.brand').click();await expect(pop).toHaveCount(0);
+});
