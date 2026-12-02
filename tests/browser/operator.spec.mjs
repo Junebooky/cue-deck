@@ -605,3 +605,27 @@ test('operator monitor names and conditional next vocal replace redundant trigge
 });
 
 test('script uses a single borderless plus and no legacy add buttons',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();const script=page.locator('.script-scroll');await expect(script.getByRole('button',{name:/^\+\s*(드라마|BLACK|CUE)$/})).toHaveCount(0);const plus=script.locator('#block-b4 .insert-plus');await expect(plus).toHaveCount(1);await expect(plus).toHaveCSS('border-top-width','0px');await expect(plus).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await plus.click();await expect(page.getByRole('menuitem',{name:'드라마',exact:true})).toBeVisible();});
+
+test('audience applies live size, position and rollback without changing cue text',async({page})=>{
+ const {demo}=await import('../../src/demo.mjs');
+ await page.addInitScript(view=>{
+  let receive;const original={font:'pretendard',scale:100,weight:600,lineHeight:1.5,tracking:0,yOffset:0,openingYOffset:-35,policy:'prefer-two',relative:100};
+  const make=(sequence,patch)=>{const typography={...original,...patch};return {sequence,view,captionScale:typography.scale,captionFont:typography.font,typography}};
+  window.deckAPI={outputState:async()=>make(1,{}),onOutput:fn=>{receive=fn;return ()=>{}},ack:seq=>{window.liveAck=seq}};
+  window.liveStyle=(seq,patch)=>receive(make(seq,patch));
+ },demo.frames[2]);
+ await page.goto('/?mode=audience');const caption=page.locator('.audience-caption'),grid=caption.locator('.caption-grid');
+ await expect.poll(()=>page.evaluate(()=>window.liveAck)).toBe(1);
+ const lines=await caption.locator('.caption-cell').allTextContents(),size=await grid.evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
+ await page.evaluate(()=>window.liveStyle(2,{scale:45,yOffset:-20,weight:700}));
+ await expect.poll(()=>page.evaluate(()=>window.liveAck)).toBe(2);
+ await expect(caption.locator('.caption-cell')).toHaveText(lines);
+ await expect.poll(()=>grid.evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeLessThan(size*.6);
+ await expect(grid).toHaveCSS('font-weight','700');
+ await expect.poll(()=>grid.evaluate(e=>Number(e.dataset.yOffset))).toBeCloseTo(-20,1);
+ await page.evaluate(()=>window.liveStyle(3,{}));
+ await expect.poll(()=>page.evaluate(()=>window.liveAck)).toBe(3);
+ await expect.poll(()=>grid.evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeCloseTo(size,1);
+ await expect(grid).toHaveAttribute('data-y-offset','0');
+ await expect(caption.locator('.caption-cell')).toHaveText(lines);
+});

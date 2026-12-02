@@ -27,11 +27,12 @@ let captionScale=100,captionFont=DEFAULT_FONT,scaleChanging=false,widthChanging=
 const stylePath=id=>path.join(app.getPath('userData'),'shows',id+'.style.json');
 async function loadStyle(id){const embedded=readPerformance(versions.get(id));if(embedded)return embedded.captionSettings;try{return readSettings(JSON.parse(await readFile(stylePath(id),'utf8')))}catch(e){if(e.code==='ENOENT')return null;throw Error('자막 스타일 읽기 실패: '+e.message)}}
 const settings=()=>readSettings(captionSettings,captionFont,captionScale);
-let liveCaptionDraft=null,closedCaptionToken=null;
+let liveCaptionDraft=null;const closedCaptionTokens=new Set();
+function closeCaptionToken(token){if(!token)return;closedCaptionTokens.add(token);if(closedCaptionTokens.size>128)closedCaptionTokens.delete(closedCaptionTokens.values().next().value)}
 const renderSettings=()=>liveCaptionDraft?{...settings(),style:liveCaptionDraft.style}:settings();
 function clearLiveCaptionDraft(token=null){
  if(token&&liveCaptionDraft&&liveCaptionDraft.token!==token)return false;
- if(token||liveCaptionDraft)closedCaptionToken=token??liveCaptionDraft.token;
+ if(token||liveCaptionDraft)closeCaptionToken(token??liveCaptionDraft.token);
  const changed=!!liveCaptionDraft;liveCaptionDraft=null;return changed;
 }
 function publishCaptionStyle(){state=advanceStyleSequence(state);sendOutput();notify()}
@@ -141,8 +142,8 @@ function register(){
  ipcMain.handle('deck:caption-style-preview',(e,expected,token,value)=>{
   requireOperator(e);
   if(typeof token!=='string'||!/^[a-zA-Z0-9-]{8,100}$/.test(token)||expected!==active)throw Error('라이브 스타일 세션 또는 대본이 변경되었습니다.');
-  if(value===null){if(clearLiveCaptionDraft(token)&&outputActive()&&started)publishCaptionStyle();return true}
-  if(token===closedCaptionToken)return false;
+  if(value===null){closeCaptionToken(token);if(clearLiveCaptionDraft(token)&&outputActive()&&started)publishCaptionStyle();return true}
+  if(closedCaptionTokens.has(token))return false;
   if(!outputActive()||!started||changingDeck||scaleChanging||widthChanging||styleLoadError||!validStyle(value))throw Error('공연 송출 상태 또는 자막 스타일 범위를 확인하세요.');
   if(liveCaptionDraft&&liveCaptionDraft.token!==token)throw Error('다른 라이브 스타일 편집이 진행 중입니다.');
   if(!liveCaptionDraft&&audience&&!ready)throw Error('관객 화면 연결을 확인하세요.');
@@ -152,7 +153,7 @@ function register(){
  ipcMain.handle('deck:caption-style',async(e,expected,index,value,token=null)=>{
   requireOperator(e);if(styleLoadError)throw Error(styleLoadError);
   const ownDraft=index===null&&token&&liveCaptionDraft?.token===token;
-  if(token&&(index!==null||!outputActive()||!started||token===closedCaptionToken))throw Error('라이브 편집 세션이 종료되었습니다.');
+  if(token&&(index!==null||!outputActive()||!started||closedCaptionTokens.has(token)))throw Error('라이브 편집 세션이 종료되었습니다.');
   if(liveCaptionDraft&&!ownDraft)throw Error('라이브 자막 편집을 먼저 완료하세요.');
   if(active!==expected||changingDeck||scaleChanging||widthChanging||(audience&&!ready&&!ownDraft))throw Error('대본 또는 송출 준비 상태를 확인하세요.');
   const updated=editSettings(settings(),deck,index,value,outputActive(),state.index);

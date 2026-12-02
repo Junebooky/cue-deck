@@ -1,0 +1,51 @@
+// Runs on the actual Electron IPC path. On a multi-display machine it checks
+// the separate audience BrowserWindow; in headless CI it checks local PROGRAM.
+import {_electron as electron} from 'playwright';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+const profile=await mkdtemp(path.join(tmpdir(),'cue-deck-live-style-'));
+const launch=()=>electron.launch({args:['.','--user-data-dir='+profile,...(process.platform==='linux'?['--no-sandbox']:[])],env:{...process.env,XDG_CONFIG_HOME:profile},timeout:60000});
+let app;
+try{
+ app=await launch();const operator=await app.firstWindow();
+ await operator.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='대본 관리')?.disabled&&!!document.querySelector('.program-frame'));
+ const displays=await operator.evaluate(()=>window.deckAPI.displays()),target=displays.find(d=>!d.operator)??displays[0];
+ assert.ok(target);
+ await operator.evaluate(id=>window.deckAPI.start(id),target.id);
+ await operator.waitForFunction(async()=>{const s=await window.deckAPI.state();return s.output.open&&s.output.ready});
+ const separate=!target.operator;
+ const audience=separate?app.windows().find(w=>w.url().includes('mode=audience')):operator;
+ assert.ok(audience,'selected audience window must exist');
+ const selector=separate?'.audience-caption':'.program-frame';
+ await operator.evaluate(()=>window.deckAPI.command({type:'GO',index:2}));
+ await audience.waitForFunction(sel=>document.querySelector(sel)?.dataset.kind==='solo',selector);
+ await operator.waitForFunction(async()=> (await window.deckAPI.state()).output.ready);
+ const original=await operator.evaluate(()=>window.deckAPI.state());
+ const caption=audience.locator(selector),grid=caption.locator('.caption-grid');
+ const lines=await caption.locator('.caption-cell').allTextContents();
+ const size=await grid.evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
+ const dialog=operator.locator('.caption-style-dialog');
+ const open=async()=>{await operator.getByRole('button',{name:'PROGRAM 자막 스타일'}).click();await dialog.waitFor({state:'visible'})};
+ const style=async(scale,y)=>{await dialog.getByRole('slider',{name:'관객 자막 크기'}).fill(String(scale));await dialog.getByRole('slider',{name:'수직 위치'}).fill(String(y));await audience.waitForFunction(({sel,scale,y})=>{const c=document.querySelector(sel);return c?.dataset.scale===String(scale)&&Math.abs(Number(c.querySelector('.caption-grid').dataset.yOffset)-y)<.1},{sel:selector,scale,y});await operator.waitForFunction(async()=> (await window.deckAPI.state()).output.ready)};
+ await open();await style(45,-20);
+ const draft=await operator.evaluate(()=>window.deckAPI.state());
+ assert.equal(draft.state.index,original.state.index);assert.equal(draft.liveCaptionStyle.scale,45);assert.deepEqual(draft.deck,original.deck);assert.deepEqual(draft.captionSettings,original.captionSettings);assert.deepEqual(await caption.locator('.caption-cell').allTextContents(),lines);
+ assert.ok(await grid.evaluate(e=>parseFloat(getComputedStyle(e).fontSize))<size*.6);
+ await dialog.getByRole('button',{name:'취소',exact:true}).click();
+ await audience.waitForFunction(sel=>document.querySelector(sel)?.dataset.scale==='100'&&Number(document.querySelector(sel+' .caption-grid')?.dataset.yOffset)===0,selector);
+ await operator.waitForFunction(async()=>{const s=await window.deckAPI.state();return s.output.ready&&s.liveCaptionStyle===null});
+ await open();await style(50,-15);
+ await dialog.getByRole('button',{name:'라이브 스타일 저장'}).click();
+ await dialog.waitFor({state:'hidden'});
+ await operator.waitForFunction(async()=>{const s=await window.deckAPI.state();return s.output.ready&&s.liveCaptionStyle===null&&s.captionSettings?.style.scale===50});
+ const saved=await operator.evaluate(()=>window.deckAPI.state());
+ assert.equal(saved.captionSettings.style.yOffset,-15);assert.equal(saved.state.index,original.state.index);
+ assert.deepEqual(saved.deck.frames,original.deck.frames);
+ await operator.evaluate(()=>window.deckAPI.stop());await app.close();app=null;
+ app=await launch();const reopened=await app.firstWindow();
+ await reopened.waitForFunction(async()=> (await window.deckAPI.state()).captionSettings?.style.scale===50);
+ const persisted=await reopened.evaluate(()=>window.deckAPI.state());assert.equal(persisted.captionSettings.style.yOffset,-15);
+ console.log('Electron live style: '+(separate?'external audience window':'single-display PROGRAM')+' preview, rollback, save and restart passed');
+}finally{await app?.close();await rm(profile,{recursive:true,force:true})}
