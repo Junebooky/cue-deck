@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {historyRows,historyLabel,historyValue} from '../src/history-display.mjs';
+test('history shows only changed fields and formats units',()=>{const rows=historyRows({style:{scale:55,yOffset:-22,weight:500}},{style:{scale:45,yOffset:-30,weight:500}});assert.equal(rows.length,2);assert.equal(historyLabel(rows[0].path,{frames:[]}),'전체 스타일 · 자막 크기');assert.equal(historyValue(rows[0].after,rows[0].path),'45%');assert.equal(historyValue(rows[1].after,rows[1].path),'-30%')});

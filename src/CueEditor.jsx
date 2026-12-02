@@ -2,7 +2,7 @@ import ActorPicker from './ActorPicker.jsx';
 import {LyricCueFields,CueRatioFields} from './LyricCueFields.jsx';
 import ImageCueFields from './ImageCueFields.jsx';
 import {castNames} from './cast-list.mjs';
-import React,{useMemo,useState} from 'react';
+import React,{useMemo,useState,useLayoutEffect,useRef} from 'react';
 import {editableCueAnchors,editCount} from './cue-editor.mjs';
 import {categories,categoryOf,categoryLabels,defaultImage,effectiveFrame,setOperatorCue} from './universal-cue.mjs';
 import {loadCueImage} from './CueImage.jsx';
@@ -12,7 +12,7 @@ import {effectiveStyle} from './caption-style.mjs';
 
 const symbols={subtitle:'♫',dialogue:'▤',nar:'◉',black:'■',image:'▧',place:'⌖'};
 const order=['subtitle','dialogue','nar','black','image','place'];
-export default function CueEditor({deck,frameId,settings,widths,busy,error,onSave,onDelete,onClose}){
+export default function CueEditor({guard,deck,frameId,settings,widths,busy,error,onSave,onDelete,onClose}){
  const frame=deck.frames.find(f=>f.id===frameId),index=deck.frames.indexOf(frame);
  const source=deck.blocks.find(b=>b.id===frame.blockId);
  const {own,anchors,positions}=useMemo(()=>editableCueAnchors(deck,frameId),[deck,frameId]);
@@ -61,6 +61,8 @@ export default function CueEditor({deck,frameId,settings,widths,busy,error,onSav
    await onSave({...ratioPatch,action:'convert-cue',frameId,operatorCue,expectedEditCount:editCount(deck)});
   }
  }catch(e){setLocalError(e.message||'저장할 수 없습니다.')}finally{setChecking(false)}};
+ const signature=JSON.stringify({category,text,actor,start,count,trigger,columns,ratioDraft,place,image}),initial=useRef(signature);
+ useLayoutEffect(()=>{if(!guard)return;const entry={dirty:signature!==initial.current,blocked:disabled,save};guard.current=entry;return()=>{if(guard.current===entry)guard.current=null}});
  return <div className="cue-editor unified-cue-editor">
  <div className="note-meta"><b>CUE {String(index+1).padStart(3,'0')}</b><span>원본 대본 보존</span></div>
  <div className="cue-category-picker" role="group" aria-label="카테고리">{order.map(c=><button key={c} type="button" aria-pressed={category===c} disabled={disabled||(frame.kind==='place'&&c!=='place')} onClick={()=>selectCategory(c)}><span aria-hidden="true">{symbols[c]}</span>{categoryLabels[c]}</button>)}</div>

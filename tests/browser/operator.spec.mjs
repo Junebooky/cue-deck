@@ -759,3 +759,11 @@ test('unified editor saves width alone and preserves cue position',async({page})
  await page.locator('#block-b5 .block-text').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-ratios','65:35');await expect(page.locator('.live-label')).toContainText('004 / 9');
  await page.reload();await page.locator('#block-b5 .block-text').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-ratios','65:35');
 });
+
+test('script header has only two compact controls and edits are protected before closing',async({page})=>{
+ await page.goto('/');await expect(page.locator('.script-header-actions button')).toHaveCount(2);
+ await page.locator('#block-b4').getByRole('button',{name:'큐 003 수정'}).click();const dlg=page.getByRole('dialog',{name:'자막 편집'});
+ await dlg.getByRole('textbox',{name:'가사 1'}).fill('보호 테스트');await dlg.getByRole('button',{name:'닫기',exact:true}).click();
+ const warning=page.getByRole('alertdialog',{name:'저장하지 않은 변경사항'});await expect(warning).toBeVisible();await warning.getByRole('button',{name:'계속 편집'}).click();await expect(dlg.getByRole('textbox',{name:'가사 1'})).toHaveValue('보호 테스트');
+ await dlg.getByRole('button',{name:'취소',exact:true}).click();await warning.getByRole('button',{name:'변경 버리기'}).click();await expect(dlg).toHaveCount(0);
+});

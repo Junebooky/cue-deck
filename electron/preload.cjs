@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('deckAPI',{
   state:()=>ipcRenderer.invoke('deck:state'),
   command:(action)=>ipcRenderer.invoke('deck:command',action),
   displays:()=>ipcRenderer.invoke('deck:displays'),
+  identifyDisplays:ids=>ipcRenderer.invoke('deck:identify-displays',ids),
+  hideDisplayIdentification:()=>ipcRenderer.invoke('deck:hide-display-identification'),
   start:(id)=>ipcRenderer.invoke('deck:start',id),
   stop:()=>ipcRenderer.invoke('deck:stop'),
   setCaptionScale:(value)=>ipcRenderer.invoke('deck:caption-scale',value),

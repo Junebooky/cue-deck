@@ -96,11 +96,26 @@ function register(){
  ipcMain.handle('deck:save-image-asset',async(e,bytes)=>{requireOperator(e);if(outputActive()||changingDeck)throw Error('공연 종료 후 이미지 추가가 가능합니다.');const type=imageType(bytes),data=Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength),name='uploaded-'+createHash('sha256').update(data).digest('hex')+'.'+type.ext;await mkdir(assetDir(),{recursive:true});await writeFile(path.join(assetDir(),name),data,{flag:'wx'}).catch(err=>{if(err.code!=='EEXIST')throw err});return 'image/'+name});
  ipcMain.handle('deck:read-image-asset',async(e,asset)=>{if(e.sender!==operator?.webContents)requireAudience(e);if(typeof asset!=='string'||!assetPattern.test(asset))throw Error('이미지 경로 오류');const file=path.join(assetDir(),asset.slice(6));if((await stat(file)).size>MAX_IMAGE_BYTES)throw Error('이미지 용량 초과');const bytes=await readFile(file);imageType(bytes);return new Uint8Array(bytes)});
  ipcMain.handle('deck:state',e=>{requireOperator(e);return snapshot()});
+ const identificationWindows=new Set();let identificationTimer;
+ const clearIdentification=()=>{clearTimeout(identificationTimer);for(const w of identificationWindows)if(!w.isDestroyed())w.destroy();identificationWindows.clear()};
  ipcMain.handle('deck:displays',e=>{requireOperator(e);return displays()});
+ ipcMain.handle('deck:hide-display-identification',e=>{requireOperator(e);clearIdentification();return true});
+ ipcMain.handle('deck:identify-displays',async(e,ids)=>{
+  requireOperator(e);if(outputActive()||changingDeck)throw Error('공연 시작 전만 화면 식별이 가능합니다.');
+  const ds=screen.getAllDisplays();if(!Array.isArray(ids)||ids.length!==ds.length||new Set(ids).size!==ids.length||ids.some(id=>!ds.some(d=>d.id===id)))throw Error('디스플레이 목록이 변경되었습니다. 새로고침하세요.');
+  clearIdentification();
+  try{for(let i=0;i<ids.length;i++){const d=ds.find(d=>d.id===ids[i]),b=d.bounds;const width=Math.min(190,b.width),height=Math.min(120,b.height);
+   const w=new BrowserWindow({x:Math.round(b.x+(b.width-width)/2),y:Math.round(b.y+(b.height-height)/2),width,height,show:false,frame:false,focusable:false,skipTaskbar:true,alwaysOnTop:true,resizable:false,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}});
+   identificationWindows.add(w);w.on('closed',()=>identificationWindows.delete(w));
+   w.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+   await w.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<!doctype html><meta charset="utf-8"><body style="margin:0;background:#172338;color:white;display:grid;place-items:center;height:100vh;font:bold 64px system-ui">'+String(i+1)+'</body>'));
+   if(outputActive()||!identificationWindows.has(w)||w.isDestroyed()){clearIdentification();return false}w.showInactive();
+  }identificationTimer=setTimeout(clearIdentification,3000);return true}catch(err){clearIdentification();throw err}
+ });
  ipcMain.handle('deck:output-state',e=>{requireAudience(e);return output()});
  ipcMain.on('deck:ack',(e,seq)=>{if(!audience||e.sender!==audience.webContents||seq!==state.sequence||!started||!validPlacement(audience))return;clearTimeout(ackTimer);ack=seq;ready=true;notify()});
  ipcMain.handle('deck:start',async(e,id)=>{
-  requireOperator(e);assertWorking(active);if(outputActive()||changingDeck||scaleChanging||widthChanging)throw new Error('송출 창 또는 대본 변경 작업이 진행 중입니다');
+  requireOperator(e);clearIdentification();assertWorking(active);if(outputActive()||changingDeck||scaleChanging||widthChanging)throw new Error('송출 창 또는 대본 변경 작업이 진행 중입니다');
   const operatorId=screen.getDisplayMatching(operator.getBounds()).id;
   const display=selectOutputDisplay(screen.getAllDisplays(),id,operatorId);
   state=playback(state,{type:'OPENING'},deck.frames.length);ready=false;ack=-1;displayId=id;started=false;testing=false;outputError='';
