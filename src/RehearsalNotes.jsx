@@ -20,8 +20,8 @@ export default function RehearsalNotes({r,deck,active,onJump,onClose,canStart,on
  <div className="note-meta"><b>⚑ {NOTE_LABELS[n.kind]}</b><span>{n.scene} · {n.actors.join(' / ')} · {n.revision}</span><span>{n.events.length}회 · 동일 버전 누적 {repeatCount(r.log,n)}회</span></div>
  <div className="note-meta"><span>{n.cueNumber?'CUE '+String(n.cueNumber).padStart(3,'0'):'READ'} · {elapsed(n.events[0].elapsedMs)}</span><button disabled={n.active!==active||!deck.blocks.some(b=>b.id===n.blockId)} onClick={()=>onJump(n.blockId,n.cueId)}>원본 위치</button><button disabled={!canEdit||n.active!==active||!deck.frames.some(f=>f.id===n.cueId)} onClick={()=>onEdit(n.cueId)}>큐 수정</button></div>
  <div className="note-original">{n.source.map(b=><div key={b.id}><small>{b.actor}</small>{b.cells?<div className="review-cells" style={{gridTemplateColumns:'repeat('+b.cells.length+', minmax(0,1fr))'}}>{b.cells.map((c,i)=><span key={i}>{c||'빈 칸'}</span>)}</div>:<div>{b.text}</div>}</div>)}</div>
- <label>오류 상세 (배우·줄 지정)<input key={n.id+'detail'} defaultValue={n.detail} onBlur={e=>r.edit(n.id,{detail:e.target.value})} placeholder="예: 두 번째 줄, 코러스"/></label>
- <label>실제 발화<textarea key={n.id+'actual'} defaultValue={n.actual} onBlur={e=>r.edit(n.id,{actual:e.target.value})} rows={2}/></label>
+ <details className="note-secondary-fields"><summary>상세 · 실제 발화</summary><label>오류 상세 (배우·줄 지정)<input key={n.id+'detail'} defaultValue={n.detail} onBlur={e=>r.edit(n.id,{detail:e.target.value})} placeholder="예: 두 번째 줄, 코러스"/></label>
+ <label>실제 발화<textarea key={n.id+'actual'} defaultValue={n.actual} onBlur={e=>r.edit(n.id,{actual:e.target.value})} rows={2}/></label></details>
  <label>메모<textarea key={n.id+'memo'} defaultValue={n.memo} onBlur={e=>r.edit(n.id,{memo:e.target.value})} rows={2}/></label>
  <label className="review-check"><input type="checkbox" checked={n.resolved} onChange={e=>r.edit(n.id,{resolved:e.target.checked})}/> 확인 완료</label>
  </article>):<p>기록이 없습니다.</p>}</div><p>입력 내용은 입력칸을 벗어나면 저장됩니다. 다른 대본 버전의 기록은 당시 원문으로 보존되며 현재 대본으로 임의 이동하지 않습니다.</p></div>

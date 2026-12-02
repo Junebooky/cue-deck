@@ -114,11 +114,11 @@ function register(){
  });
  ipcMain.handle('deck:output-state',e=>{requireAudience(e);return output()});
  ipcMain.on('deck:ack',(e,seq)=>{if(!audience||e.sender!==audience.webContents||seq!==state.sequence||!started||!validPlacement(audience))return;clearTimeout(ackTimer);ack=seq;ready=true;notify()});
- ipcMain.handle('deck:start',async(e,id)=>{
+ ipcMain.handle('deck:start',async(e,id,recover=false)=>{
   requireOperator(e);clearIdentification();assertWorking(active);if(outputActive()||changingDeck||scaleChanging||widthChanging)throw new Error('송출 창 또는 대본 변경 작업이 진행 중입니다');
   const operatorId=screen.getDisplayMatching(operator.getBounds()).id;
   const display=selectOutputDisplay(screen.getAllDisplays(),id,operatorId);
-  state=playback(state,{type:'OPENING'},deck.frames.length);ready=false;ack=-1;displayId=id;started=false;testing=false;outputError='';
+  const recovering=recover===true&&!!outputError;state=playback(state,{type:recovering?'BLACK':'OPENING'},deck.frames.length);ready=false;ack=-1;displayId=id;started=false;testing=false;outputError='';
   if(display.id===operatorId){localOnly=true;started=true;ready=true;notify();return snapshot()}
   const w=win({...display.bounds,show:false,frame:false,resizable:false,skipTaskbar:true,fullscreenable:true,hasShadow:false},'audience');audience=w;
   w.on('closed',()=>{if(audience===w)stopOutput('관객 창이 닫혔습니다. 다시 연결하세요.')});

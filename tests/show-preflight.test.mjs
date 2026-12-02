@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {demo} from '../src/demo.mjs';import {checkShowResources} from '../src/show-preflight.mjs';
+test('preflight checks opening and fonts and returns failures without editing deck',async()=>{const deck=structuredClone(demo);const result=await checkShowResources(deck,{font:'pretendard',weight:600},{checkOpening:async()=>{},checkFont:async()=>{throw Error('missing font')},checkImage:async()=>{}});assert.equal(result.ok,false);assert.equal(result.failures[0].label,'관객 자막 폰트');assert.deepEqual(deck,demo)});

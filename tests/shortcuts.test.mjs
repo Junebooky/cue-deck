@@ -4,3 +4,5 @@ test('native menu guard only reserves B/E on operator and does not consume DOM i
 test('editable and resize targets protected, console buttons allowed',()=>{assert.equal(blockedShortcutTarget({isContentEditable:true}),true);assert.equal(blockedShortcutTarget({closest:()=>({})}),true);assert.equal(blockedShortcutTarget({tagName:'BUTTON',closest:()=>null}),false)});
 
 test('native menu guard reserves unmodified Escape only',()=>{assert.equal(isNativeCueShortcut({key:'Escape'}),true);assert.equal(isNativeCueShortcut({key:'Escape',control:true}),false);assert.equal(isNativeCueShortcut({key:'Escape',shift:true}),false)});
+
+test('emergency blackout requires Ctrl+Shift+B and does not change ordinary B',async()=>{const {emergencyBlackShortcut}=await import('../src/shortcuts.mjs');assert.equal(emergencyBlackShortcut({code:'KeyB',ctrlKey:true,shiftKey:true}),true);assert.equal(emergencyBlackShortcut({code:'KeyB',ctrlKey:true}),false);assert.equal(emergencyBlackShortcut({code:'KeyE',ctrlKey:true,shiftKey:true}),false)});

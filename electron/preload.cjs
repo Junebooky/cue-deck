@@ -9,7 +9,7 @@ contextBridge.exposeInMainWorld('deckAPI',{
   displays:()=>ipcRenderer.invoke('deck:displays'),
   identifyDisplays:ids=>ipcRenderer.invoke('deck:identify-displays',ids),
   hideDisplayIdentification:()=>ipcRenderer.invoke('deck:hide-display-identification'),
-  start:(id)=>ipcRenderer.invoke('deck:start',id),
+  start:(id,recover=false)=>ipcRenderer.invoke('deck:start',id,recover),
   stop:()=>ipcRenderer.invoke('deck:stop'),
   setCaptionScale:(value)=>ipcRenderer.invoke('deck:caption-scale',value),
   setCaptionFont:(value)=>ipcRenderer.invoke('deck:caption-font',value),

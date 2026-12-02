@@ -27,3 +27,5 @@ test('legacy overlap rejects a shifted blank row even if concatenated text match
  d.blocks.splice(5,0,{...d.blocks[4],id:'shifted-row',text:'서로의 손을 잡고\t나도 함께',sourceCells:['서로의 손을 잡고','나도 함께']});
  assert.deepEqual(buildCueGroups(validatePackage(d)).ranges.get(3),['b5']);
 });
+
+test('unresolved indices identify the original mismatched cue without guessing',()=>{const d=structuredClone(demo);d.blocks[3].text='일치하지 않는 원본';const g=buildCueGroups(validatePackage(d));assert.ok(g.unresolvedIndices.includes(2));assert.equal(g.unresolvedIndices.length,g.unresolved);assert.deepEqual(g.ranges.get(2),['b4'])});

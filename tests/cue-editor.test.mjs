@@ -114,3 +114,5 @@ test('projection preserves frame order even when insertion splits a legacy share
  const display=readerDeck(next);assert.deepEqual(buildReaderSteps(display).steps.filter(s=>s.kind==='cue').map(s=>s.index),next.frames.map((_,i)=>i));
  assert.equal(display.frames[3].blockId,readerBlockId(next.frames[3],next));assert.equal(display.frames[4].blockId,readerBlockId(next.frames[4],next));assert.deepEqual(next.blocks,d.blocks);
 });
+
+test('explicitly confirming a legacy source persists the reviewed anchor without changing lyrics',()=>{const d=structuredClone(demo);d.blocks[3].text='일치하지 않는 원본';const next=editCueRevision(d,patch(d,'c3',{confirmSource:true}));assert.deepEqual(next.frames[2].sourceBlockIds,['b4']);assert.deepEqual(next.frames[2].columns,d.frames[2].columns);assert.deepEqual(next.blocks,d.blocks)});
