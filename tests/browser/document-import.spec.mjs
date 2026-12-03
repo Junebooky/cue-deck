@@ -264,3 +264,28 @@ test('review compiles confirmed multi-paragraph Word vocal lanes and preserves b
  await dialog.getByLabel('전체 대본과 송출 순서를 확인했습니다.').check();const [download]=await Promise.all([page.waitForEvent('download',{timeout:8000}),dialog.getByRole('button',{name:'공연 JSON 내보내기'}).click()]);const deck=JSON.parse(await readFile(await download.path(),'utf8'));
  expect(deck.frames.map(f=>f.columns.map(c=>c.lines))).toEqual([[['첫째','둘째'],['다른','']],[['셋째'],['마지막']]]);expect(deck.blocks[0].sourceRef.rowIds).toEqual(request.rows.map(r=>r.id));await dialog.getByRole('button',{name:'닫기',exact:true}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
 });
+
+test('reference source mapping previews repeated Word candidates and saves a separate decision across reload',async({page})=>{
+ const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main',texts=['새로운 하루를 열어 우리의 길을 찾아가','새로운 하루를 열어 우리의 길을 찾아가'];
+ const xml='<w:document xmlns:w="'+ns+'"><w:body>'+texts.map(t=>'<w:p><w:r><w:t>'+t+'</w:t></w:r></w:p>').join('')+'</w:body></w:document>';
+ const file={name:'reference-map.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(zipSync({'word/document.xml':strToU8(xml)}))};
+ const json=(name,value)=>({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
+ await page.goto('/');await page.getByRole('button',{name:'대본 가져오기'}).click();const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});
+ await dialog.getByLabel('원본 대본 파일').setInputFiles(file);await dialog.getByRole('button',{name:'AI 대본 제작'}).click();
+ const [req]=await Promise.all([page.waitForEvent('download'),dialog.getByRole('button',{name:'분석 요청 내보내기'}).click()]);const request=JSON.parse(await readFile(await req.path(),'utf8'));
+ const header=artifactType=>({artifactType,schemaVersion:1,masterRulesVersion:request.masterRulesVersion,sourceSha256:request.sourceSha256});
+ await dialog.getByLabel('AI 질문 가져오기',{exact:true}).setInputFiles(json('q.json',{...header('cue-deck-analysis-questions'),questions:[]}));
+ const [ans]=await Promise.all([page.waitForEvent('download'),dialog.getByRole('button',{name:'답변 내보내기'}).click()]);const answers=JSON.parse(await readFile(await ans.path(),'utf8'));
+ await dialog.getByLabel('AI 분석 결과 가져오기',{exact:true}).setInputFiles(json('result.json',{...header('cue-deck-analysis-result'),answers:answers.answers,assignments:request.rows.map(r=>({id:r.id,kind:'review',reason:'확인 필요'}))}));
+ await dialog.getByRole('button',{name:'기존 공연 수정 이력'}).click();await dialog.getByRole('button',{name:'원본 연결',exact:true}).click();
+ const cue=dialog.getByLabel('원본 연결할 공연 큐');await cue.selectOption('c3');
+ const candidates=dialog.getByRole('group',{name:'원본 위치 후보'});await expect(candidates.getByRole('button')).toHaveCount(2);
+ const confirm=dialog.getByRole('button',{name:'이 위치에 연결하기'});await expect(confirm).toBeDisabled();
+ await candidates.getByRole('button').nth(1).click();const viewer=dialog.getByRole('region',{name:'Word 원본 뷰어'});await expect(viewer.locator('[data-source-row-id="b-2"] .word-source-highlight')).toHaveText(texts[1]);
+ await confirm.click();await expect(dialog.getByRole('button',{name:/확인한 원본 위치 보기/})).toBeVisible();await expect(dialog.getByLabel('기존 원본 문단').locator('option:checked')).toContainText('연결 확인');
+ await expect(dialog.getByTestId('studio-save-status')).toHaveText('저장됨');
+ await dialog.getByRole('button',{name:'닫기',exact:true}).click();await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByRole('button',{name:'이어서 작업'}).click();
+ await dialog.getByRole('button',{name:'기존 공연 수정 이력'}).click();await dialog.getByRole('button',{name:'원본 연결',exact:true}).click();await dialog.getByLabel('원본 연결할 공연 큐').selectOption('c3');
+ await expect(dialog.getByRole('button',{name:/확인한 원본 위치 보기/})).toBeVisible();await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toHaveCount(0);
+ await dialog.getByRole('button',{name:'닫기',exact:true}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
+});

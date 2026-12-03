@@ -3,6 +3,7 @@ import {analysisReviewItems} from './analysis-compiler.mjs';
 import {retainDecisions} from './analysis-flow.mjs';
 import {cleanProfile,updateProfile} from './studio-patterns.mjs';
 import {originalKey,verifyOriginal,retainedOriginalKeys} from './studio-original.mjs';
+import {sourceMapRecord,nextSourceMapRecord} from './studio-map-review.mjs';
 export const STUDIO_DB='cue-deck-studio-v1';
 const KEY='workspace',PROFILES='ai-profiles';
 const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
@@ -100,4 +101,12 @@ export function saveAIProfile(request,confirmed,name,prior,selectedName=''){
   if(!current&&profiles.length>=200)fail('작품 규칙 저장 한도에 도달했습니다.');
   const next=[...profiles.filter(p=>p.name!==candidate.name||p.sourceType!==candidate.sourceType),candidate];store.put(next,PROFILES);return candidate;
  },PROFILES));queue=operation.catch(()=>{});return operation;
+}
+
+const SOURCE_MAP_KEY='source-map-review';
+export function loadSourceMapReview(binding){return queue.then(()=>transaction('readonly',record=>sourceMapRecord(record,binding),SOURCE_MAP_KEY))}
+export function saveSourceMapReview(review,expectedGeneration){
+ const operation=queue.then(()=>transaction('readwrite',(record,store)=>{
+  const next=nextSourceMapRecord(record,review,expectedGeneration);store.put(next,SOURCE_MAP_KEY);return next.generation;
+ },SOURCE_MAP_KEY));queue=operation.catch(()=>{});return operation;
 }
