@@ -440,8 +440,8 @@
 }
 
 /* Passive notices share a single position and visual language. Actionable insert and connection warnings remain separate. */
-.operator-notice-stack{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:8;display:grid;justify-items:center;gap:6px;width:max-content;max-width:min(540px,calc(100vw - 32px));pointer-events:none}
-.console.performance-focus .operator-notice-stack{bottom:66px}
+.operator-notice-stack{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);z-index:8;display:grid;justify-items:center;gap:6px;width:max-content;max-width:min(540px,calc(100vw - 32px));pointer-events:none}
+.console.performance-focus .operator-notice-stack{bottom:78px}
 .operator-notice{display:flex;align-items:center;gap:8px;background:#292d35;border:1px solid #464c58;border-radius:999px;padding:8px 14px;color:#e5e9f0;font-size:12px;line-height:1.4;box-shadow:0 4px 12px #0006;max-width:100%;overflow-wrap:anywhere}
 .operator-notice>svg{flex:none;color:#b5cdbe}
 .operator-notice[data-kind=warning]>svg{color:#eac68a}
@@ -457,3 +457,12 @@
 .quick-memo-skip{background:transparent;border-color:transparent}
 .quick-memo-actions kbd{font:inherit;font-size:10px;opacity:.78;margin-left:3px}
 .quick-memo-hint{font-size:10px;text-align:right;color:#a1a7b3}
+
+/* Keep destructive action spatially distinct; preserve sticky footer and accessible targets. */
+.unified-cue-editor>.cue-editor-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;border-top:1px solid #343943}
+.unified-cue-editor>.cue-editor-actions>button{min-height:36px;white-space:nowrap}
+.unified-cue-editor>.cue-editor-actions .cue-delete-action{display:inline-flex;align-items:center;gap:6px;margin-right:auto;background:transparent;border-color:transparent;color:#d69aa2;padding-inline:8px}
+.unified-cue-editor>.cue-editor-actions .cue-delete-action:hover:not(:disabled){background:#40282e;color:#ffc2c8}
+.unified-cue-editor>.cue-editor-actions .cue-cancel-action{background:transparent;border-color:transparent;color:#b8c4d4}
+.unified-cue-editor>.cue-editor-actions .cue-cancel-action:hover:not(:disabled){background:#292e37;color:#e8ebf0}
+.unified-cue-editor>.cue-editor-actions .cue-save-action{min-width:88px;padding-inline:24px;border-radius:7px}
