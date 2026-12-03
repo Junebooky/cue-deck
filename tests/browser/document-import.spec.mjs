@@ -161,3 +161,25 @@ test('actual PDF canvas renders, zooms, restores by verified hash, and rejects a
  const attach=dialog.getByLabel('원본 PDF 다시 선택');await attach.setInputFiles({...file,buffer:Buffer.concat([file.buffer,Buffer.from('\n')])});await expect(dialog.getByRole('alert')).toContainText('SHA-256 불일치');await expect(canvas).toHaveCount(0);await attach.setInputFiles(file);await expect(canvas).toHaveAttribute('data-rendered-page','1');
  await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
 });
+
+test('Word viewer preserves formatting, merged and blank cells, nested table and restored source',async({page})=>{
+ const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ const p=(t,props='')=>'<w:p><w:r>'+props+'<w:t>'+t+'</w:t></w:r></w:p>';
+ const cell=(body,props='')=>'<w:tc><w:tcPr>'+props+'</w:tcPr>'+body+'</w:tc>';
+ const row=(cells,props='')=>'<w:tr>'+props+cells.join('')+'</w:tr>';
+ const table=(rows,n)=>'<w:tbl><w:tblGrid>'+('<w:gridCol/>'.repeat(n))+'</w:tblGrid>'+rows.join('')+'</w:tbl>';
+ const rich='<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/><w:i/><w:u w:val="single"/><w:color w:val="C02030"/><w:sz w:val="28"/></w:rPr><w:t>강조 가사</w:t></w:r></w:p>';
+ const nested=table([row([cell(p('중첩 가사'))])],1);
+ const body=rich+table([row([cell(p('왼쪽 가사'),'<w:gridSpan w:val="2"/><w:vMerge w:val="restart"/>'),cell(p('오른쪽 가사'))]),row([cell('<w:p/>','<w:gridSpan w:val="2"/><w:vMerge/>'),cell('<w:p/>')]),row([cell(nested+'<w:p/>','<w:gridSpan w:val="3"/>')])],3);
+ const file={name:'word-view.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(zipSync({'word/document.xml':strToU8('<w:document xmlns:w="'+ns+'"><w:body>'+body+'</w:body></w:document>')}))};
+ await page.goto('/');await page.getByRole('button',{name:'대본 가져오기'}).click();const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});
+ await dialog.getByLabel('원본 대본 파일').setInputFiles(file);await dialog.getByText('원본 Word 보기',{exact:true}).click();
+ const viewer=dialog.getByRole('region',{name:'Word 원본 뷰어'}),paper=viewer.locator('.word-original-paper'),richRun=viewer.locator('[data-source-row-id="b-1"] span');
+ await expect(richRun).toHaveText('강조 가사');await expect(richRun).toHaveCSS('font-weight','700');await expect(richRun).toHaveCSS('font-style','italic');await expect(richRun).toHaveCSS('color','rgb(192, 32, 48)');await expect(richRun).toHaveCSS('text-decoration-line','underline');await expect(richRun.locator('..')).toHaveCSS('text-align','center');
+ const merged=viewer.locator('td[rowspan="2"][colspan="2"]');await expect(merged).toContainText('왼쪽 가사');await expect(merged.locator('[data-source-row-id="b-2-r2c1-1"]')).toHaveCount(1);await expect(viewer.locator('[data-source-row-id="b-2-r2c2-1"]')).toHaveCount(1);
+ await expect(viewer.locator('td[colspan="3"] table')).toContainText('중첩 가사');await expect(viewer.locator('.word-layout-warning')).toHaveCount(0);
+ await viewer.getByRole('button',{name:'Word 확대'}).click();await expect(paper).toHaveAttribute('data-zoom','125');await viewer.getByRole('button',{name:'Word 페이지 너비 맞춤'}).click();await expect(paper).toHaveAttribute('data-zoom','100');
+ await dialog.getByRole('button',{name:'AI 대본 제작'}).click();await expect(dialog.getByTestId('studio-save-status')).toHaveText('저장됨');await dialog.getByRole('button',{name:'닫기'}).click();
+ await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByRole('button',{name:'이어서 작업'}).click();await dialog.getByRole('button',{name:'이전',exact:true}).click();await dialog.getByText('원본 Word 보기',{exact:true}).click();
+ await expect(viewer.getByText('중첩 가사')).toBeVisible();await expect(dialog.getByLabel('원본 Word 다시 선택')).toHaveCount(0);await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
+});
