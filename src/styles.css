@@ -164,7 +164,6 @@
 .focus-output{font-weight:750;flex:none;letter-spacing:.04em}
 .focus-output.on-air{color:#f4a9b0}.focus-output.waiting,.focus-output.testing{color:#f3ce8e}
 .focus-scene{min-width:0;overflow:hidden;text-overflow:ellipsis;max-width:32%}
-.focus-progress{font-variant-numeric:tabular-nums;flex:none;color:#c6cfde}
 .console.performance-focus .script{padding:4px}
 .console.performance-focus .script-title,.console.performance-focus .script-legend,.console.performance-focus .script-location,.console.performance-focus .reader-status{display:none}
 .console.performance-focus .search:not(.search-open){display:none}
@@ -230,14 +229,8 @@
 .console .monitors .monitor-event{font-size:12px;font-weight:650;letter-spacing:.05em;color:#a7afbc}
 .console .monitors .monitor-cue-header[data-kind="place"] .monitor-event{color:#a8dfbd}
 .console .monitors .operator-caption{transition:border-color 150ms ease,box-shadow 150ms ease}
-.console .monitors .next-vocal-card{flex-shrink:0;min-width:0;padding:10px 12px;border-radius:8px;border:1px solid #363c47;background:#22252c;display:grid;gap:7px;animation:cueMetadataIn 180ms ease-out both}
-.console .monitors .next-vocal-title{display:flex;justify-content:space-between;font-size:11px;color:#a7afbc;letter-spacing:.04em;font-variant-numeric:tabular-nums}
-.console .monitors .next-vocal-lanes{display:grid;gap:10px;min-width:0}
-.console .monitors .next-vocal-lane{display:grid;gap:3px;min-width:0}
-.console .monitors .next-vocal-lane b{font-size:16px;color:#f1f3f6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.console .monitors .next-vocal-lane span{font-size:12px;color:#c4cbd7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @keyframes cueMetadataIn{from{opacity:.72}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.console .monitors .monitor-cue-names,.console .monitors .next-vocal-card{animation:none}.console .monitors .operator-caption{transition:none}}
+@media(prefers-reduced-motion:reduce){.console .monitors .monitor-cue-names{animation:none}.console .monitors .operator-caption{transition:none}}
 
 /* A+B: an independent right-hand insertion gutter; no extra card rows. */
 .console:not(.performance-focus) .script-scroll{padding-right:38px}
@@ -297,7 +290,7 @@
 .cue-category-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.cue-category-picker button{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 6px;font-size:13px;border-radius:7px}.cue-category-picker button[aria-pressed=true]{background:#354966;border-color:#88a6d4;color:#e3edff}.cue-category-picker button span{color:#9eb4d5}.cue-editor-advanced{border:1px solid #414a58;border-radius:7px;padding:10px;background:#191b20}.cue-editor-advanced summary{cursor:pointer;color:#cbd5e1;font-size:13px}.cue-editor-advanced[open]>:not(summary){margin-top:10px}.transport .reader-next-action{min-width:110px;flex:1}
 
 /* Compact independent BLACK and uncluttered operator controls. */
-.console .black-cue-card{background:#101114;border:1px solid #505762;border-left:3px solid #737b87;padding:7px 11px;margin:5px 0 7px;min-height:38px}.console .black-cue-card .block-meta{margin:0;min-height:25px;flex-wrap:nowrap}.console .black-cue-card .block-kind{color:#b4bdca;background:none;padding:0 4px}.console .black-cue-card .cue-tag{margin-left:auto}.console .black-cue-card.live{border-color:#d58a90;background:#30282e}.console .black-cue-card.next{border-color:#93b7ff;background:#202a38}.console .monitors .monitor-singer{font-size:clamp(11.9px,1.05vw,15.4px);font-weight:800;line-height:1.25}.console .monitors .next-vocal-lane b{font-size:18px;font-weight:750}.console .monitors .monitor-cue-names{gap:0;padding-inline:4%}.monitor-exact-note{color:#9ba9bc;font-size:11px;white-space:nowrap}
+.console .black-cue-card{background:#101114;border:1px solid #505762;border-left:3px solid #737b87;padding:7px 11px;margin:5px 0 7px;min-height:38px}.console .black-cue-card .block-meta{margin:0;min-height:25px;flex-wrap:nowrap}.console .black-cue-card .block-kind{color:#b4bdca;background:none;padding:0 4px}.console .black-cue-card .cue-tag{margin-left:auto}.console .black-cue-card.live{border-color:#d58a90;background:#30282e}.console .black-cue-card.next{border-color:#93b7ff;background:#202a38}.console .monitors .monitor-singer{font-size:clamp(11.9px,1.05vw,15.4px);font-weight:800;line-height:1.25}.console .monitors .monitor-cue-names{gap:0;padding-inline:4%}.monitor-exact-note{color:#9ba9bc;font-size:11px;white-space:nowrap}
 
 .cue-ratio-fields{display:grid;gap:7px;padding:10px;border:1px solid #414a58;border-radius:7px}.image-asset-library{display:grid;gap:7px}.image-asset-library>b{font-size:12px;color:#aebccc}.image-asset-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.image-asset-grid.uploaded-assets{max-height:240px;overflow-y:auto}.image-asset-tile{display:grid;gap:5px;min-width:0;padding:5px;text-align:left;font-size:11px}.image-asset-tile[aria-pressed=true]{border-color:#88a6d4;background:#354966}.image-asset-tile>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.image-asset-thumb{aspect-ratio:16/9;background:#000;border-radius:4px;display:flex;align-items:center;justify-content:center;overflow:hidden}.image-asset-thumb img{width:100%;height:100%;object-fit:contain}
 
@@ -382,3 +375,13 @@
 .console.performance-focus .script .cue-group .group-member.lyric .block-kind,
 .console.performance-focus .script .cue-tag.cue-solo .cue-kind-text{display:none}
 .console.performance-focus .script .cue-group-header{padding-block:2px 4px}
+
+/* Performance toolbar: compact icon actions and one anchored menu per task. */
+.console .focus-status .script-icon-action{width:32px;min-width:32px;height:30px;padding:4px;border-radius:7px}
+.console .focus-status .focus-end-action{color:#e8a6ac;background:#35292e;border-color:#62434c;border-radius:6px;padding:6px 10px;flex-shrink:0}
+.console .focus-status .focus-end-action:hover:not(:disabled){background:#4a333a}
+.console .focus-toolbar-popover{width:min(260px,calc(100vw - 16px));padding:9px;gap:6px}
+.focus-toolbar-menu{display:grid;gap:3px}
+.console .focus-toolbar-menu button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;width:100%;min-height:34px;padding:7px 9px;border:1px solid transparent;border-radius:6px;background:transparent;color:#e0e5ee;font-size:12px}
+.console .focus-toolbar-menu button:hover:not(:disabled),.console .focus-toolbar-menu button:focus-visible{background:#343e4d;border-color:#4a576b}
+.focus-toolbar-menu small,.focus-toolbar-menu b{font-size:11px;color:#b1bdce;font-weight:500;white-space:nowrap}

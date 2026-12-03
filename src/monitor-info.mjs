@@ -8,11 +8,3 @@ export function monitorInfo(source,ended=false){
  const singers=view.columns.map(c=>({name:active(c)?c.actor.trim():'',firstLine:active(c)?c.lines.find(l=>l.trim()).trim():''}));
  return {kind:view.kind,label:'자막',singers};
 }
-export function nextVocalInfo(frames,previewIndex){
- if(!Number.isInteger(previewIndex)||previewIndex<0||previewIndex>=frames.length||monitorInfo(frames[previewIndex]).singers.length)return null;
- for(let index=previewIndex+1;index<frames.length;index++){
-  const info=monitorInfo(frames[index]);
-  if(info.singers.some(s=>s.firstLine))return {index,singers:info.singers.filter(s=>s.firstLine)};
- }
- return null;
-}

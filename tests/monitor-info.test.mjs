@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {monitorInfo,nextVocalInfo} from '../src/monitor-info.mjs';
+import {monitorInfo} from '../src/monitor-info.mjs';
 import {demo} from '../src/demo.mjs';
 import {viewFor} from '../src/model.mjs';
 test('solo and duet metadata follow actual authored columns',()=>{
@@ -14,13 +14,6 @@ test('black and non-vocal output never expose reading actors',()=>{
  assert.deepEqual(monitorInfo(viewFor(demo,{index:2,blackout:true})).singers,[]);
  for(const kind of ['place','image','opening'])assert.deepEqual(monitorInfo({kind,columns:[]}).singers,[]);
  assert.equal(monitorInfo(null,true).kind,'end');
-});
-test('lookahead is conditional and never changes source or playback order',()=>{
- const before=JSON.stringify(demo.frames);
- assert.deepEqual(nextVocalInfo(demo.frames,4),{index:6,singers:[{name:'배우 B',firstLine:'바람이 부는 아침'}]});
- assert.equal(nextVocalInfo(demo.frames,2),null);
- assert.equal(nextVocalInfo(demo.frames,null),null);
- assert.equal(JSON.stringify(demo.frames),before);
 });
 test('category overrides and unknown names are respected without guessing',()=>{
  const f={...demo.frames[2],operatorCue:{category:'dialogue',text:'대사'}};
