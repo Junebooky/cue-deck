@@ -1,7 +1,7 @@
 import React from 'react';
 import {cueTextDiff} from './cue-text-diff.mjs';
 const lyrics=v=>['solo','overlap'].includes(v?.kind)?v.columns:[];
-function Segments({parts}){return parts.length?parts.map((p,i)=>p.type==='remove'?<del key={i}>{p.text}</del>:p.type==='add'?<ins key={i}>{p.text}</ins>:<React.Fragment key={i}>{p.text}</React.Fragment>):<span className="muted">—</span>}
+export function Segments({parts}){return parts.length?parts.map((p,i)=>p.type==='remove'?<del key={i}>{p.text}</del>:p.type==='add'?<ins key={i}>{p.text}</ins>:<React.Fragment key={i}>{p.text}</React.Fragment>):<span className="muted">—</span>}
 export default function CueTextDiff({before,after}){
  const a=lyrics(before),b=lyrics(after);
  const rows=Array.from({length:Math.max(a.length,b.length)},(_,i)=>{

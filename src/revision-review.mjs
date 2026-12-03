@@ -21,8 +21,8 @@ function diffList(oldList,newList,category,keys,describe,extra=()=>[]){
  for(const x of newList)if(!oldMap.has(x.id))changes.push({category,id:x.id,status:'added',before:null,after:describe(x,newMap.get(x.id).i,'new'),fields:[]});
  return changes;
 }
-const blockDescription=(x,i)=>({position:i+1,kind:x.kind,actor:x.actor,sceneId:x.sceneId,text:x.text,cells:x.sourceCells??null,runs:x.runs??null,cellRuns:x.cellRuns??null});
-const cueDescription=(x,i,block)=>({position:i+1,kind:x.kind,actor:x.columns.map(c=>c.actor).filter(Boolean).join(' / '),text:x.columns.map(c=>c.lines.join('\n')).join('\n—\n'),trigger:x.trigger,blockId:x.blockId,anchor:block?{kind:block.kind,actor:block.actor,text:block.text}:null,columns:x.columns});
+const blockDescription=(x,i)=>({position:i+1,kind:x.kind,actor:x.actor,sceneId:x.sceneId,text:x.text,cells:x.sourceCells??null,runs:x.runs??null,cellRuns:x.cellRuns??null,number:x.number??null});
+const cueDescription=(x,i,block)=>({position:i+1,kind:x.kind,actor:x.columns.map(c=>c.actor).filter(Boolean).join(' / '),text:x.columns.map(c=>c.lines.join('\n')).join('\n—\n'),trigger:x.trigger,blockId:x.blockId,sourceBlockIds:x.sourceBlockIds??null,anchor:block?{kind:block.kind,actor:block.actor,text:block.text,sceneId:block.sceneId,cells:block.sourceCells??null}:null,columns:x.columns});
 const sceneDescription=(x,i)=>({position:i+1,kind:'scene',text:x.label,actor:'ACT '+x.act,number:x.numbers??x.number??null});
 export function compareRevisions(previous,next){
  if(previous.productionId!==next.productionId)return {comparable:false,changes:[],counts:null,totals:{before:previous.frames.length,after:next.frames.length},beforeRevision:previous.revision,afterRevision:next.revision};
