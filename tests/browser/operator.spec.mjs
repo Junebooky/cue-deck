@@ -177,7 +177,7 @@ test('A minus reaches 9px dense reader, reduces card height, persists and leaves
 
 test('past units compress by reading position, expand without playback and reopen on reverse or search',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');
- await expect(page.locator('#block-b2')).toHaveClass(/reading-hold/);const summary=page.getByRole('button',{name:'이전 대본 큐 001'});await expect(summary).toBeVisible();await expect(summary).toHaveAttribute('aria-expanded','false');await expect(page.locator('#block-b1')).toBeHidden();
+ await expect(page.locator('#block-b2')).toHaveClass(/reading-hold/);const summary=page.getByRole('button',{name:'이전 대본 큐 001'});await expect(summary).toBeVisible();await expect(summary).toHaveAttribute('aria-expanded','false');await expect(page.locator('#block-b1')).toBeHidden();await page.locator('.brand').hover();await expect(summary).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(summary).toHaveCSS('border-top-width','0px');
  await summary.click();await expect(page.locator('#block-b1')).toBeVisible();await expect(page.locator('.program-frame .caption-cell')).toHaveCount(0);await summary.click();await expect(page.locator('#block-b1')).toBeHidden();
  await page.keyboard.press('ArrowLeft');await expect(page.locator('#block-b1')).toBeVisible();await expect(page.locator('.program-frame .caption-cell')).toHaveCount(1);
  await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');await expect(page.locator('#block-b4')).toBeVisible();await expect(page.locator('#block-b5')).toBeVisible();
@@ -911,4 +911,27 @@ test('performance reader and scene scrollbars reveal without layout shifts or pl
  await reader.hover();await reader.evaluate(el=>{el.scrollTop=0});await page.mouse.wheel(0,400);await expect.poll(()=>reader.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
  expect(await page.evaluate(()=>window.playbackCalls)).toBe(0);await expect(page.locator('.live-label')).toContainText('001 / 9');
  await page.getByRole('button',{name:'더보기',exact:true}).click();await page.getByRole('button',{name:'일반 모드',exact:true}).click();await expect.poll(()=>width(reader)).toBe('7px');
+});
+
+test('compact scenes distinguish current, completed and browsed; splitter is revealed without shifting the layout',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ const scenes=page.locator('.scenes'),splitter=page.getByRole('separator',{name:'장면 패널 너비'}),handle=splitter.locator('span');
+ const first=scenes.locator('.scene-group').nth(0),second=scenes.locator('.scene-group').nth(1),third=scenes.locator('.scene-group').nth(2);
+ await expect(scenes.locator('.panel-title')).toContainText('SCENES');await expect(scenes.locator('.scene-progress')).toHaveCount(0);
+ await page.locator('#block-b8 .block-text').click();await expect(first).toHaveClass(/is-complete/);await expect(first.locator('.scene-indicator svg')).toHaveCount(1);await expect(second).toHaveClass(/is-live/);await expect(second.locator('.scene-count')).toHaveText('1/2');await expect(second.locator('.scene-progress>span')).toHaveAttribute('style','width: 50%;');await expect(third.locator('.scene-count,.scene-progress')).toHaveCount(0);
+ await third.getByRole('button',{name:/03 · 극장/}).click();await expect(third).toHaveClass(/is-browsed/);await expect(second).toHaveClass(/is-live/);await expect(page.locator('.live-label')).toContainText('006 / 9');
+ await page.locator('.brand').hover();await expect(handle).toHaveCSS('background-color','rgba(0, 0, 0, 0)');const bounds=await splitter.boundingBox();expect(bounds.width).toBe(10);
+ await splitter.hover();await expect(handle).toHaveCSS('background-color','rgb(138, 179, 255)');expect(await splitter.boundingBox()).toEqual(bounds);
+ await splitter.focus();await page.keyboard.press('ArrowRight');await expect(splitter).toHaveAttribute('aria-valuenow','212');await page.locator('.brand').hover();await expect(handle).toHaveCSS('background-color','rgb(138, 179, 255)');await splitter.dblclick();await expect(splitter).toHaveAttribute('aria-valuenow','200');const dragBox=await splitter.boundingBox();await page.mouse.move(dragBox.x+5,dragBox.y+dragBox.height/2);await page.mouse.down();await page.mouse.move(dragBox.x+29,dragBox.y+dragBox.height/2,{steps:4});await page.mouse.up();await expect(splitter).toHaveAttribute('aria-valuenow','224');await splitter.dblclick();await expect(splitter).toHaveAttribute('aria-valuenow','200');await expect(page.locator('.live-label')).toContainText('006 / 9');
+});
+
+test('passive notices share a centered stack and quick memo keeps original text, focus and skip behavior',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.keyboard.press('ArrowRight');
+ const program=page.locator('.program-frame .caption-cell'),original=await program.allTextContents();
+ await page.keyboard.press('e');const dialog=page.getByRole('dialog',{name:'오류 메모'}),memo=dialog.getByRole('textbox',{name:'오류 메모'}),notice=page.locator('.operator-notice[data-kind=success]');
+ await expect(memo).toBeFocused();await expect(dialog.locator('.quick-memo-context')).toContainText('늦은 오후, 작은 연습실');await expect(dialog.locator('.quick-memo-saved')).toHaveText('오류 기록됨');
+ await expect(notice).toHaveText('오류 기록 완료 · 송출 유지');await expect(notice.locator('svg')).toHaveCount(1);
+ await dialog.getByRole('button',{name:/건너뛰기/}).click();await expect(dialog).toHaveCount(0);
+ const bounds=await page.locator('.operator-notice-stack').boundingBox(),transport=await page.locator('.transport').boundingBox();expect(Math.abs(bounds.x+bounds.width/2-(await page.evaluate(()=>innerWidth))/2)).toBeLessThan(2);expect(bounds.y+bounds.height).toBeLessThanOrEqual(transport.y);
+ await expect(page.locator('#block-b1 .error-mark')).toHaveText('1');await expect(program).toHaveText(original);await expect(page.locator('.live-label')).toContainText('001 / 9');
 });
