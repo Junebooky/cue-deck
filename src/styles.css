@@ -136,10 +136,10 @@
 /* A: keep history available but compact in the follow view. */
 .console .script-scroll{overflow-anchor:none}
 .console .reader-unit-content[hidden]{display:none!important}
-.console .past-unit{margin:3px 0}
-.console .past-summary{width:100%;display:flex;align-items:center;gap:8px;padding:4px 7px;min-height:24px;line-height:1.3;text-align:left;background:#20242a;border:1px solid #353c46;color:#a2adbc;font-size:clamp(10px,.82em,13px);border-radius:4px}
-.console .past-summary:hover{background:#2b333e;color:#e0e7f1}
-.console .past-summary .past-id{flex:none;font-size:.9em;color:#aab9cb;font-variant-numeric:tabular-nums}
+.console .past-unit{margin:1px 0}
+.console .past-summary{width:100%;display:flex;align-items:center;gap:8px;padding:3px 7px;min-height:24px;line-height:1.3;text-align:left;background:transparent;border:0;color:#9da7b5;font-size:clamp(10px,.82em,13px);border-radius:4px}
+.console .past-summary:hover,.console .past-summary[aria-expanded=true]{background:#252a32;color:#e0e7f1}
+.console .past-summary .past-id{flex:none;font-size:.9em;color:#929eae;font-variant-numeric:tabular-nums}
 .console .past-summary .past-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .console .past-summary .past-mark{flex:none;color:#e5bd7b}
 .console .reader-dense .past-summary{padding:2px 5px;min-height:20px;gap:5px}
@@ -413,4 +413,28 @@
  @media (hover:hover) and (pointer:fine) and (forced-colors:none){
   .console.performance-focus :is(.script-scroll,.scenes):not(:hover):not(:focus-within){scrollbar-color:transparent transparent}
  }
+}
+
+/* Compact scene explorer: one title per scene, progress only on the current scene. */
+.console .scenes .panel-title{letter-spacing:.06em;min-height:30px}
+.console .scenes .scene-close{width:28px;min-width:28px;height:26px;padding:3px}
+.console .scenes .act-toggle{padding:10px 5px 5px;letter-spacing:.045em;color:#a4aebe}
+.console .scenes .scene-group{margin:2px 0;border-left:0;border-radius:5px}
+.console .scenes .scene-group.is-live{background:#302a31}
+.console .scenes .scene-group.is-browsed{background:#273c5a;box-shadow:inset 2px 0 #82aaff}
+.console .scenes .scene-group .scene{padding:7px 5px;border:0;background:transparent;border-radius:5px}
+.console .scenes .scene-group .scene:hover{background:#303641}
+.console .scenes .scene-group .scene-row{display:flex;align-items:center;gap:5px;min-width:0}
+.console .scenes .scene-group .scene-indicator{display:grid;place-items:center;flex:0 0 12px;color:#9ba7b7}
+.console .scenes .scene-indicator i{width:6px;height:6px;border-radius:50%;background:#df858c}
+.console .scenes .scene-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.console .scenes .is-complete .scene-name{color:#929caa}
+.console .scenes .is-live .scene-name{color:#e4b4b8;font-weight:650}
+.console .scenes .scene-count{flex:none;margin:0;font-size:10px;font-variant-numeric:tabular-nums;color:#b8aab3}
+.console .scenes .scene-progress{height:3px;background:#454953;border-radius:3px;margin:6px 0 1px 17px;overflow:hidden}
+.console .scenes .scene-progress>span{height:100%;background:#df858c;border-radius:3px}
+.console .scenes .song-link{padding-left:22px}
+/* The 10px resize hit area, pointer capture and keyboard behavior are unchanged. */
+@media (hover:hover) and (pointer:fine) and (forced-colors:none){
+ .console .splitter:not(:hover):not(:focus-visible):not(:active)>span{background:transparent}
 }
