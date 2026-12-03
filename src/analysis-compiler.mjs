@@ -16,9 +16,30 @@ function collectTableRows(rows){
  for(const r of rows){const k=tableKey(r);if(!k)continue;const g=tables.get(k)??[];g.push(r);tables.set(k,g)}
  return tables;
 }
-function simpleTable(rows){
- if(rows.length<2||rows.length>3)return false;
- return rows.every((r,i)=>r.tablePath.length===1&&r.tablePath[0].cell===i&&(!r.tablePath[0].gridSpan||r.tablePath[0].gridSpan==='1')&&!r.tablePath[0].vMerge);
+function tableLanes(rows,byId){
+ const cells=new Map();
+ for(const row of rows){
+  const p=row.tablePath[0];if(row.tablePath.length!==1||p.vMerge||p.gridSpan&&String(p.gridSpan)!=='1'||Number(p.gridBefore||0)!==0||Number(p.gridAfter||0)!==0)return null;
+  const group=cells.get(p.cell)??[];group.push(row);cells.set(p.cell,group);
+ }
+ const groups=[...cells.values()];if(groups.length<2||groups.length>3||[...cells.keys()].some((c,i)=>c!==i)||rows[0].tablePath[0].gridColumns!=null&&rows[0].tablePath[0].gridColumns!==groups.length)return null;
+ const single=groups.every(g=>g.length===1);
+ if(!single&&!groups.every(g=>g.length===groups[0].length))return null;
+ const lanes=[];
+ for(const group of groups){
+  const as=group.map(r=>byId.get(r.id));if(as.some(a=>a.kind!=='blank'&&(a.kind!=='lyric'||a.voiceMode!=='solo')))return null;
+  const actors=new Set(as.flatMap(a=>a.parts?.filter(p=>p.role==='caption').map(p=>p.actor)??[]));
+  if(actors.size>1)return null;if(!actors.size)continue;
+  const actor=[...actors][0],lines=[];
+  for(const [i,r] of group.entries()){const a=as[i],l=a.kind==='blank'?[blankLine()]:sourceLines(r,a,actor);if(!single&&l.length!==1)return null;lines.push(...l)}
+  lanes.push({actor,lines});
+ }
+ return lanes.length&&new Set(lanes.map(l=>l.actor)).size===lanes.length?lanes:null;
+}
+function pdfBandLanes(group,byId){
+ if(!group.every(r=>byId.get(r.id)?.kind==='lyric'&&byId.get(r.id)?.voiceMode==='solo'))return null;
+ const lanes=group.flatMap(r=>voices(r,byId.get(r.id)));
+ return lanes.length>=2&&lanes.length<=3&&lanes.every(l=>l.lines.length===1)&&new Set(lanes.map(l=>l.actor)).size===lanes.length?lanes:null;
 }
 // Ordinary, exact actor labels are source metadata, not omitted lyrics.
 function exactSpeakerPrefix(row,a){
@@ -54,8 +75,16 @@ export function analysisReviewItems(evidence,confirmed,response){
  if(request.sourceType==='pdf')ask('pdf-order','pdf-order','PDF의 실제 읽기 순서와 원본 누락 여부를 확인하세요.',rows.map(r=>({id:r.id,text:r.text,pageRef:r.pageRef,pdfItems:r.pdfItems})));
  for(const [k,group] of collectTableRows(rows)){
   if(!group.some(r=>vocal(byId.get(r.id))))continue;
-  const overlapAllowed=simpleTable(group)&&group.every(r=>['lyric','blank'].includes(byId.get(r.id).kind));
-  ask('table:'+k,'table-mode','표의 가창 방식과 행 정렬을 확인하세요.',group.map(r=>({id:r.id,text:r.text,path:rowKey(r),assignment:byId.get(r.id)})),{rowIds:group.map(r=>r.id),modes:overlapAllowed?['sequential','overlap']:['sequential']});
+  const overlapAllowed=!!tableLanes(group,byId);
+  ask('table:'+k,'table-mode',overlapAllowed?'표의 가창 방식과 행 정렬을 확인하세요.':'복합 표의 동시 가창 정렬은 자동 확정할 수 없습니다. 추출 순서의 순차 가창이 맞는 경우에만 확인하세요.',group.map(r=>({id:r.id,text:r.text,path:rowKey(r),assignment:byId.get(r.id)})),{rowIds:group.map(r=>r.id),modes:overlapAllowed?['sequential','overlap']:['sequential']});
+ }
+ for(const band of request.documentStructure?.bands??[]){
+  const group=band.rowIds.map(id=>rowById.get(id));if(!group.some(r=>vocal(byId.get(r.id))))continue;
+  const overlapAllowed=band.overlapCandidate&&!!pdfBandLanes(group,byId);
+  ask('pdf-layout:'+band.id,'pdf-layout',overlapAllowed?'같은 높이의 PDF 좌우 가사가 실제로 동시에 불리는지 확인하세요.':'PDF 좌우 배치의 가창 순서를 자동 확정할 수 없습니다. 추출 순서의 순차 진행이 맞는 경우에만 확인하세요.',{band,assignments:group.map(r=>byId.get(r.id))},{rowIds:band.rowIds,modes:overlapAllowed?['sequential','overlap']:['sequential']});
+ }
+ for(const inline of request.documentStructure?.inline??[]){
+  const a=byId.get(inline.rowIds[0]);if(a?.kind==='lyric'&&a.voiceMode==='solo')ask('pdf-inline:'+inline.id,'pdf-inline-layout','한 PDF 추출 행에 떨어진 글자 영역이 있습니다. 단독 가창인지 확인하거나 가창 범위를 수정하세요.',{inline,assignment:a},{rowIds:inline.rowIds});
  }
  return {request,validated,issues};
 }
@@ -149,14 +178,14 @@ function sliceLanes(lanes,kind='lyric'){
  return frames;
 }
 function blockFor(rows,assignments,sceneId){
- const first=rows[0],a=assignments[0],table=rows.length>1&&!!tableKey(first);
+ const first=rows[0],a=assignments[0],table=rows.length>1;
  const actors=[...new Set(assignments.flatMap(x=>x.parts?.filter(p=>p.role==='caption'&&p.actor).map(p=>p.actor)??[]))];
  const kind=table?'lyric':a.kind==='blank'?'direction':a.kind;
  return {id:'source-'+first.id,sceneId,kind,actor:kind==='lyric'?actors.join(' / '):kind==='nar'?'NAR':kind==='dialogue'?(sourceActorPrefix(first.text)?.actor??''):'',text:table?rows.map(r=>r.text).join('\n'):first.text,sourceRef:{rowIds:rows.map(r=>r.id),locations:rows.map(r=>r.location)},...(table?{sourceCells:rows.map(r=>r.text),cellRuns:rows.map(normalizeRuns)}:{runs:normalizeRuns(first)})};
 }
 function generate(analysis,decisions,{title,productionId,revision}){
  if(!nonblank(title)||!nonblank(productionId)||!nonblank(revision))throw Error('작품 식별 정보 필요');
- const rows=analysis.request.rows,assignments=analysis.validated.assignments,byId=new Map(assignments.map(a=>[a.id,a])),tableRows=collectTableRows(rows);
+ const rows=analysis.request.rows,assignments=analysis.validated.assignments,byId=new Map(assignments.map(a=>[a.id,a])),tableRows=collectTableRows(rows),pdfBands=new Map((analysis.request.documentStructure?.bands??[]).filter(b=>decisions.get('pdf-layout:'+b.id)?.mode==='overlap').map(b=>[b.rowIds[0],b]));
  const blocks=[],frames=[],scenes=[];let act=1,scene;
  function newScene(label,number){scene={id:'scene-'+(scenes.length+1),act,label,...(number?{number}:{})};scenes.push(scene)}
  newScene('전체 대본');
@@ -169,13 +198,16 @@ function generate(analysis,decisions,{title,productionId,revision}){
   if(a.kind==='heading'){const m=row.text.trim().match(/^([12])\s*막(?:\s|$|[:：])/);if(m)act=Number(m[1]);newScene(row.text.trim(),row.text.match(/\bM\d{1,3}\b/i)?.[0]?.toUpperCase())}
   const tk=tableKey(row),group=tk&&tableRows.get(tk);
   if(group&&decisions.get('table:'+tk)?.mode==='overlap'){
-   if(group[0].id!==row.id||!simpleTable(group)||!group.every((r,j)=>rows[i+j]?.id===r.id))throw Error('표 원본 범위 오류');
-   const as=group.map(r=>byId.get(r.id));
-   // One actor per physical cell is required for this first table compiler.
-   if(as.some(x=>x.kind==='lyric'&&x.voiceMode!=='solo'))throw Error('표 셀 내 복합 가창은 추가 검수 필요');
-   const lanes=group.flatMap((r,j)=>as[j].kind==='lyric'?voices(r,as[j]):[]);
-   if(new Set(lanes.map(l=>l.actor)).size!==lanes.length)throw Error('표 안의 중복 화자는 가창 관계 확인 필요');
+   if(group[0].id!==row.id||!group.every((r,j)=>rows[i+j]?.id===r.id))throw Error('표 원본 범위 오류');
+   const as=group.map(r=>byId.get(r.id)),lanes=tableLanes(group,byId);
+   if(!lanes)throw Error('표 가창 정렬 확인 필요');
    const b=blockFor(group,as,scene.id);blocks.push(b);group.forEach(r=>used.add(r.id));append(b,sliceLanes(lanes));continue;
+  }
+  const band=pdfBands.get(row.id);
+  if(band){
+   const members=rows.slice(i,i+band.rowIds.length);if(!band.overlapCandidate||!members.every((r,j)=>r.id===band.rowIds[j]))throw Error('PDF 원본 범위 오류');
+   const lanes=pdfBandLanes(members,byId);if(!lanes)throw Error('PDF 가창 정렬 확인 필요');
+   const b=blockFor(members,members.map(r=>byId.get(r.id)),scene.id);blocks.push(b);members.forEach(r=>used.add(r.id));append(b,sliceLanes(lanes));continue;
   }
   const b=blockFor([row],[a],scene.id);blocks.push(b);
   if(a.kind==='place'){const l=sourceLines(row,a,'');if(l.length>3)throw Error('시간 장소 자막 줄 수 확인 필요: '+row.id);const f=makeFrame([{actor:'',lines:l}],'place');if(f)append(b,[f]);continue}

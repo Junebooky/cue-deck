@@ -67,3 +67,18 @@ test('exact literal actor labels do not require redundant individual confirmatio
  const wrong=structuredClone(f.response);wrong.assignments[0].parts[1].actor='다른 배우';
  assert.equal(compileAnalysis(f.ev,f.answers,wrong,f.options).status,'review-required');
 });
+
+test('PDF adjacent physical lanes require a local decision and preserve all source ranges',()=>{
+ const item=(id,text,x,y)=>({id,text,transform:[12,0,0,12,x,y],width:40,height:12,hasEOL:true});
+ const ev={artifactType:'cue-deck-source-evidence',schemaVersion:1,type:'pdf',source,pages:[{number:1,width:600,height:800,rotation:0,items:[item('i1','왼쪽',40,500),item('i2','오른쪽',300,500)],needsOCR:false}]};
+ const request=buildAnalysisRequest(ev),answers=confirmAnalysisAnswers(request,{...header('cue-deck-analysis-questions'),questions:[]},{}),response={...header('cue-deck-analysis-result'),answers:answers.answers,assignments:request.rows.map((r,i)=>lyric(r.id,r.text,i?'B':'A'))},opts={title:'작품',productionId:'pdf'};
+ const issues=analysisReviewItems(ev,answers,response).issues;assert.deepEqual(issues.map(i=>i.code),['pdf-order','pdf-layout']);assert.deepEqual(issues[1].modes,['sequential','overlap']);assert.equal(compileAnalysis(ev,answers,response,opts).deck,null);
+ const review=mode=>({...header('review'),decisions:issues.map(i=>({id:i.id,signature:i.signature,approved:true,...(i.modes?{mode}:{})}))});
+ const out=compileAnalysis(ev,answers,response,{...opts,review:review('overlap')});assert.equal(out.audit.ok,true);assert.equal(out.deck.frames.length,1);assert.deepEqual(out.deck.frames[0].columns.map(c=>c.lines),[['왼쪽'],['오른쪽']]);assert.deepEqual(out.deck.blocks[0].sourceRef.rowIds,request.rows.map(r=>r.id));assert.equal(compileAnalysis(ev,answers,response,{...opts,review:review('sequential')}).deck.frames.length,2);
+});
+test('multi-paragraph Word lanes preserve explicit blank positions and reject unsupported merges',()=>{
+ const table={kind:'table',id:'t',rows:[{cells:[{blocks:[para('a','첫째'),para('b','둘째'),para('c','셋째')]},{blocks:[para('d','다른'),para('e',''),para('f','마지막')]}]}]};
+ const f=fixture([table],[lyric('a','첫째','A'),lyric('b','둘째','A'),lyric('c','셋째','A'),lyric('d','다른','B'),{id:'e',kind:'blank'},lyric('f','마지막','B')]);
+ const out=f.run(approve(f));assert.equal(out.audit.ok,true);assert.deepEqual(out.deck.frames.map(x=>x.columns.map(c=>c.lines)),[[['첫째','둘째'],['다른','']],[['셋째'],['마지막']]]);
+ table.rows[0].cells[0].vMerge='restart';const blocked=analysisReviewItems(f.ev,f.answers,f.response).issues.find(i=>i.code==='table-mode');assert.deepEqual(blocked.modes,['sequential']);assert.equal(f.run(approve(f)).deck,null);
+});
