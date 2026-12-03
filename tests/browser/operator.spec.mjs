@@ -588,14 +588,14 @@ test('opening transparent logo starts at top (-35%), adjusts vertically and pers
  const program=page.locator('.program-frame');const logo=program.locator('.opening-image');
  await expect(program).toHaveAttribute('data-kind','opening');await expect(program).toHaveCSS('background-color','rgb(0, 0, 0)');
  await expect(logo).toHaveAttribute('src',/transparent\.webp$/);await expect(logo).toHaveAttribute('data-y-offset','-35');
- await page.getByRole('button',{name:'PROGRAM 로고 설정'}).click();
- const modal=page.getByRole('dialog');const slider=modal.getByRole('slider',{name:'오프닝 로고 위치'});
+ await page.getByRole('button',{name:'PROGRAM 이미지 설정'}).click();
+ const modal=page.getByRole('dialog');const slider=modal.getByRole('slider',{name:'수직 위치'});
  await expect(slider).toHaveValue('-35');await expect(modal.locator('.opening-image')).toHaveAttribute('data-y-offset','-35');
  await slider.fill('15');await expect(modal.locator('.opening-image')).toHaveAttribute('data-y-offset','15');
  await page.getByRole('button',{name:'스타일 적용'}).click();
- await expect(logo).toHaveAttribute('data-y-offset','15');await expect(page.getByRole('button',{name:'PROGRAM 로고 설정'})).toBeVisible();
+ await expect(logo).toHaveAttribute('data-y-offset','15');await expect(page.getByRole('button',{name:'PROGRAM 이미지 설정'})).toBeVisible();
  await page.reload();await expect(logo).toHaveAttribute('data-y-offset','15');
- await page.getByRole('button',{name:'PROGRAM 로고 설정'}).click();await page.getByRole('button',{name:'최상단',exact:true}).click();await page.getByRole('button',{name:'스타일 적용'}).click();
+ await page.getByRole('button',{name:'PROGRAM 이미지 설정'}).click();await page.getByRole('button',{name:'최상단',exact:true}).click();await page.getByRole('button',{name:'스타일 적용'}).click();
  await expect(logo).toHaveAttribute('data-y-offset','-35');
 });
 
@@ -721,9 +721,9 @@ test('operator and audience typography are independent before a show and after r
  await page.reload();await expect(page.getByRole('button',{name:'관객 자막 스타일 30%'})).toBeVisible();await page.locator('#block-b4 .block-text').click();await expect(program).toHaveAttribute('data-scale','115');
 });
 
-test('contextual PROGRAM style only exposes the selected content controls',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.getByRole('button',{name:'PROGRAM 로고 설정'}).click();const dlg=page.getByRole('dialog');await expect(dlg.getByRole('slider',{name:'오프닝 로고 크기'})).toBeVisible();await expect(dlg.getByRole('slider',{name:'관객 자막 크기'})).toHaveCount(0);await dlg.getByRole('button',{name:'취소'}).click();await page.locator('#block-b4 .block-text').click();await page.getByRole('button',{name:/^관객 자막 스타일 \d+%$/}).click();await expect(dlg.getByRole('slider',{name:'관객 자막 크기'})).toBeVisible();await expect(dlg.getByRole('slider',{name:'오프닝 로고 위치'})).toHaveCount(0);await dlg.getByRole('button',{name:'취소'}).click();});
+test('contextual PROGRAM style only exposes the selected content controls',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await expect(page.getByRole('button',{name:'PROGRAM 로고 설정'})).toHaveCount(0);await page.getByRole('button',{name:'PROGRAM 이미지 설정'}).click();const dlg=page.getByRole('dialog',{name:'이미지 송출 설정'});await expect(dlg.getByRole('slider',{name:'이미지 크기'})).toBeVisible();await expect(dlg.getByRole('slider',{name:'관객 자막 크기'})).toHaveCount(0);await dlg.getByRole('button',{name:'취소'}).click();await page.locator('#block-b4 .block-text').click();await page.getByRole('button',{name:/^관객 자막 스타일 \d+%$/}).click();const subtitle=page.getByRole('dialog');await expect(subtitle.getByRole('slider',{name:'관객 자막 크기'})).toBeVisible();await expect(subtitle.getByRole('slider',{name:'이미지 크기'})).toHaveCount(0);await subtitle.getByRole('button',{name:'취소'}).click();});
 
-test('only one audience typography action while keeping contextual logo editing',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await expect(page.getByRole('button',{name:/^관객 자막 스타일 \d+%$/})).toHaveCount(1);await expect(page.getByRole('button',{name:'PROGRAM 로고 설정'})).toBeVisible();await page.locator('#block-b4 .block-text').click();await expect(page.locator('.program-live-style')).toHaveCount(0);await expect(page.getByRole('button',{name:/^관객 자막 스타일 \d+%$/})).toHaveCount(1);});
+test('only one audience typography action while keeping contextual image editing',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await expect(page.getByRole('button',{name:/^관객 자막 스타일 \d+%$/})).toHaveCount(1);await expect(page.getByRole('button',{name:'PROGRAM 이미지 설정'})).toBeVisible();await page.locator('#block-b4 .block-text').click();await expect(page.locator('.program-live-style')).toHaveCount(0);await expect(page.getByRole('button',{name:/^관객 자막 스타일 \d+%$/})).toHaveCount(1);});
 
 
 test('insertion notification remains actionable without covering transport controls',async({page})=>{

@@ -27,7 +27,7 @@ export default function StudioSourceMapping({deck,evidence,originalAvailable,ini
  const step=steps.find(s=>s.frameId===frameId)??steps[0];
  const id=step?.blockIds.includes(blockId)?blockId:step?.blockIds[0],block=mapping?.blocks.find(b=>b.blockId===id),source=sourceBlocks.get(id),frame=step?effectiveFrame(deck.frames[step.position-1]):null;
  const confirmed=block?.status==='confirmed'?{refs:block.refs,locations:block.locations}:null;
- const selected=choice?.blockId===id?choice.value:null;
+ const selected=choice&&choice.blockId===id?choice.value:null;
  const preview=useMemo(()=>mappingPreview(id,selected??confirmed,jump),[id,selected,block,jump]);
  useEffect(()=>{onPreview(preview);return()=>onPreview(null)},[preview,onPreview]);
  useEffect(()=>{if(!mapping||!step||!id)return;setCursorWarning(!writeMappingCursor(window.localStorage,mapping.binding,{frameId:step.frameId,blockId:id,auto}));},[mapping,step?.frameId,id,auto]);
