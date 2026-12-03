@@ -1,6 +1,7 @@
 import {validatePackage} from './model.mjs';
 import {effectiveFrame} from './universal-cue.mjs';
 import {buildReaderSteps} from './reader-steps.mjs';
+import {auditOperatorEdits,sourceDifferenceStatus} from './studio-operator-audit.mjs';
 
 const count=(items,key)=>{const result={};for(const item of items){const k=key(item);result[k]=(result[k]??0)+1}return result};
 const strict=f=>JSON.stringify([f.kind,f.columns.map(c=>[c.actor,c.lines]),f.kind==='image'?f.image:null]);
@@ -32,7 +33,11 @@ export function compareBenchmark(reference,candidate){
  const layoutOrActorDifferences=content.matches.filter(([i,j])=>strict(v1[i])!==strict(v2[j])).map(([i,j])=>({reference:describe(v1[i]),candidate:describe(v2[j]),actorChanged:JSON.stringify(v1[i].columns.map(c=>c.actor))!==JSON.stringify(v2[j].columns.map(c=>c.actor)),lineOrLayoutChanged:JSON.stringify([v1[i].kind,v1[i].columns.map(c=>c.lines)])!==JSON.stringify([v2[j].kind,v2[j].columns.map(c=>c.lines)])}));
  const reader=d=>{const blocks=new Map(d.blocks.map(x=>[x.id,x]));return buildReaderSteps(d).steps.flatMap(s=>{const b=blocks.get(s.blockId),f=s.kind==='cue'?effectiveFrame(d.frames[s.index]):null;return ['dialogue','nar'].includes(b.kind)&&(s.kind==='hold'||f.kind==='black')?[{id:b.id,position:d.blocks.indexOf(b)+1,kind:b.kind,text:b.text,actor:b.actor}]:[]})};
  const blackReader=align(reader(a),reader(b),x=>JSON.stringify([x.kind,x.actor,x.text]));
- return {reference:summarizeBenchmark(a),candidate:summarizeBenchmark(b),sameProductionId:a.productionId===b.productionId,visibleExact:stripMatches(strictVisible),visibleContent:stripMatches(content),allAudienceFrames:stripMatches(all),blackReader:stripMatches(blackReader),layoutOrActorDifferences,notes:['Exact sequence matches are not a semantic accuracy score. Unmatched frames can be revisions, split/merge, moved or edited cues.','Visible content ignores line breaks within a lane but preserves lane order and place/lyric distinction.','Numbered BLACK frames and unnumbered reader holds are counted separately. No automatic overwrite or activation.']};
+ const refAudit=auditOperatorEdits(a),candidateAudit=auditOperatorEdits(b);
+ const refEdits=new Map(refAudit.cues.map(c=>[c.id,c])),candidateEdits=new Map(candidateAudit.cues.map(c=>[c.id,c]));
+ const withEvidence=(entry,map)=>({...entry,operatorEdit:map.get(entry.id)});
+ const operatorReview={referenceUnmatched:all.referenceUnmatched.map(e=>withEvidence(e,refEdits)),candidateUnmatched:all.candidateUnmatched.map(e=>withEvidence(e,candidateEdits)),referenceDeleted:refAudit.deleted,candidateDeleted:candidateAudit.deleted};
+ return {reference:summarizeBenchmark(a),candidate:summarizeBenchmark(b),sameProductionId:a.productionId===b.productionId,visibleExact:stripMatches(strictVisible),visibleContent:stripMatches(content),allAudienceFrames:stripMatches(all),blackReader:stripMatches(blackReader),layoutOrActorDifferences,operatorReview,notes:['Exact sequence matches are not a semantic accuracy score. Unmatched frames can be revisions, split/merge, moved or edited cues.','Visible content ignores line breaks within a lane but preserves lane order and place/lyric distinction.','Numbered BLACK frames and unnumbered reader holds are counted separately. No automatic overwrite or activation.']};
 }
 // Presence probe is deliberately weaker than alignment: a repeated phrase may
 // match anywhere and extracted text order may be incorrect. Never label absence
@@ -42,14 +47,15 @@ export function probeExtractedText(deck,raw){
  const d=validatePackage(deck),marked=raw.split(/<PARSED TEXT FOR PAGE: \d+ \/ \d+>/);
  const pages=(marked.length>1?marked.slice(1):raw.split('\f')).map(p=>normalize(p.replaceAll('배포금지｜본 대본의 무단 복제·외부 유출을 금함','')));
  const all=pages.join(''),frames=project(d).filter(visible),byKind={},unmatched=[];
+ const audit=auditOperatorEdits(d),byId=new Map(audit.cues.map(c=>[c.id,c]));
  let lines=0,linesFound=0,allLinesFound=0,fullColumnsFound=0,emptyNormalizedLines=0;
  for(const f of frames){
-  const columns=f.columns.map(c=>c.lines.filter(l=>l.trim()).map(normalize));
-  const flat=columns.flat();let frameHit=true;
-  for(const [column,items] of columns.entries())for(const [line,value] of items.entries()){if(!value){emptyNormalizedLines++;frameHit=false;continue}lines++;if(all.includes(value))linesFound++;else{frameHit=false;unmatched.push({...describe(f),column:column+1,line:line+1})}}
-  const full=columns.every(c=>c.length&&c.every(Boolean)&&pages.some(p=>p.includes(c.join(''))));
+  const columns=f.columns.map(c=>c.lines.flatMap((l,i)=>l.trim()?[{line:i+1,value:normalize(l)}]:[]));
+  let frameHit=true;
+  for(const [column,items] of columns.entries())for(const {line,value} of items){if(!value){emptyNormalizedLines++;frameHit=false;continue}lines++;if(all.includes(value))linesFound++;else{frameHit=false;const edit=byId.get(f.id);unmatched.push({...describe(f),column:column+1,line,status:sourceDifferenceStatus(edit),operatorEdit:edit})}}
+  const full=columns.every(c=>c.length&&c.every(x=>x.value)&&pages.some(p=>p.includes(c.map(x=>x.value).join(''))));
   const group=byKind[f.kind]??={frames:0,allLinesFound:0,fullColumnsFound:0};group.frames++;group.allLinesFound+=Number(frameHit);group.fullColumnsFound+=Number(full);
   allLinesFound+=Number(frameHit);fullColumnsFound+=Number(full);
  }
- return {pageSegments:pages.length,visibleFrames:frames.length,lines,linesFound,linesUnmatched:lines-linesFound,emptyNormalizedLines,allLinesFound,fullColumnsFound,byKind,unmatched,notes:['Whitespace, ASCII commas and periods, control characters and the known watermark are ignored.','Line presence is anywhere in extracted text; column presence requires contiguous normalized text within a single page segment. Neither verifies speaker, timing or source order.','Missing text may result from revision differences or extraction artifacts.']};
+ return {pageSegments:pages.length,visibleFrames:frames.length,lines,linesFound,linesUnmatched:lines-linesFound,emptyNormalizedLines,allLinesFound,fullColumnsFound,byKind,unmatched,reviewCounts:count(unmatched,x=>x.status),operatorAudit:audit,notes:['Whitespace, ASCII commas and periods, control characters and the known watermark are ignored.','Line presence is anywhere in extracted text; column presence requires contiguous normalized text within a single page segment. Neither verifies speaker, timing or source order.','Missing text may result from revision differences or extraction artifacts. Operator-edited means relevant cue-level history, not verified line-level approval; no discrepancy is a structural error by itself.']};
 }
