@@ -3,6 +3,7 @@ import {buildAnalysisRequest,validateQuestions,confirmAnalysisAnswers,validateAn
 import {analysisReviewItems,compileAnalysis,punctuationBatch,approvePunctuationBatch} from './analysis-compiler.mjs';
 import {readAnalysisFile,makeReviewRecord,replaceAssignment,correctionDraft,downloadAnalysis,retainDecisions} from './analysis-flow.mjs';
 import {buildReaderSteps} from './reader-steps.mjs';
+import {buildSourceLinks,issueSourceTarget} from './source-links.mjs';
 import {labels} from './script-profile.mjs';
 import {sourceCast} from './studio-cast.mjs';
 import {profileHints,suggestAnswers} from './studio-patterns.mjs';
@@ -28,7 +29,7 @@ function Correction({row,assignment,actors,onSave,onCancel}){
  {draft.parts&&<small>원문 범위 분할 자체가 잘못된 경우 수정된 분석 결과를 다시 가져오세요.</small>}
  {error&&<p role="alert">{error}</p>}<footer><button onClick={onCancel}>취소</button><button className="primary" disabled={draft.kind==='review'||draft.voiceMode==='unresolved'} onClick={()=>{try{onSave(draft)}catch(e){setError(e.message)}}}>수정 적용</button></footer></div>;
 }
-export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,originalPanel,onBack,onExport}){
+export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,renderOriginal,onBack,onExport}){
  const request=useMemo(()=>buildAnalysisRequest(evidence),[evidence]),name=baseName(evidence.source.name);
  const [title,setTitle]=useState(initial?.title??name.slice(0,100)),[questionFile,setQuestionFile]=useState(initial?.questionFile??null),[answers,setAnswers]=useState(initial?.answers??{}),[confirmed,setConfirmed]=useState(initial?.confirmed??null),[response,setResponse]=useState(initial?.response??null),[decisions,setDecisions]=useState(initial?.decisions??[]),[stage,setStage]=useState(initial?.stage??'questions'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[mode,setMode]=useState(''),[editing,setEditing]=useState(null),[cursor,setCursor]=useState(initial?.cursor??0),[final,setFinal]=useState(false);
  const [profiles,setProfiles]=useState([]),[profilesReady,setProfilesReady]=useState(false),[profileName,setProfileName]=useState(initial?.profileName??''),[profileError,setProfileError]=useState('');
@@ -51,6 +52,13 @@ export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,o
  const reader=useMemo(()=>deck?buildReaderSteps(deck).steps:[],[deck]),at=Math.min(cursor,Math.max(0,reader.length-1)),step=reader[at],frame=step?.kind==='cue'?deck.frames[step.index]:{kind:'black',columns:[]};
  const blockMap=useMemo(()=>new Map((deck?.blocks??[]).map(b=>[b.id,b])),[deck]);
  const sourceBlock=step&&blockMap.get(step.blockId);
+ const links=useMemo(()=>buildSourceLinks(evidence,deck),[evidence,deck]);
+ const [sourceSelection,setSourceSelection]=useState(null),[linked,setLinked]=useState(true),[jump,setJump]=useState(0);
+ const target=deck?links.byStep.get(step?.key):issueSourceTarget(issue,request.rows);
+ const sourceTarget=useMemo(()=>target?{...target,revision:jump}:null,[target?.key,target?.refs,target?.rowIds,jump]);
+ function goTo(index){setCursor(index);setSourceSelection(null);setJump(n=>n+1)}
+ function selectSource(ids){if(!linked||!deck)return;const matches=[...new Map(ids.flatMap(id=>links.byRow.get(id)??[]).map(t=>[t.key,t])).values()].sort((a,b)=>a.index-b.index);if(matches.length===1)goTo(matches[0].index);else setSourceSelection({ids,matches,deck})}
+ const selection=sourceSelection?.deck===deck?sourceSelection:null;
  const linkedBlocks=step?.kind==='cue'?(frame.sourceBlockIds??[step.blockId]).map(id=>blockMap.get(id)).filter(Boolean):sourceBlock?[sourceBlock]:[];
  const readerIndex=useMemo(()=>{const map=new Map();reader.forEach((s,i)=>{const ids=s.kind==='cue'?(deck.frames[s.index].sourceBlockIds??[s.blockId]):[s.blockId];ids.forEach(id=>{if(!map.has(id))map.set(id,i)})});return map},[reader,deck]);
  const actors=useMemo(()=>{const as=ready?.analysis?.validated?.assignments??[],rows=request.rows.map((r,i)=>({...r,kind:as[i]?.kind??'review'}));return [...new Set([...sourceCast(rows),...as.flatMap(a=>a.parts?.filter(p=>p.role==='caption'&&p.actor).map(p=>p.actor)??[])])].sort((a,b)=>a.localeCompare(b,'ko'))},[request,ready]);
@@ -85,7 +93,9 @@ export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,o
  </>}
  {stage==='result'&&<><p>내보낸 답변 JSON을 같은 AI 대화에 전달하고, 전체 분석 결과 JSON을 가져오세요.</p><JsonInput label="AI 분석 결과 가져오기" busy={busy} onFile={f=>importFile(f,'result')}/><button disabled={busy} onClick={()=>downloadAnalysis(confirmed,name+'.answers.json')}>답변 다시 내보내기</button>{response&&<button disabled={busy} className="primary" onClick={()=>setStage('review')}>검수 계속하기</button>}</>}
  {stage==='review'&&<>
- {originalPanel}
+ {renderOriginal?.({target:linked?sourceTarget:null,onSelectRows:linked&&deck?selectSource:undefined,linked,onToggleLink:()=>{setLinked(x=>!x);setSourceSelection(null);setJump(n=>n+1)}})}
+ {selection&&<div className="source-link-choice"><small>{selection.matches.length?'연결된 검수 항목 선택':'연결된 자막 또는 BLACK 단계가 없습니다.'}</small>{selection.matches.map(t=>{const s=reader[t.index],f=s.kind==='cue'?deck.frames[s.index]:null;return <button key={t.key} type="button" onClick={()=>goTo(t.index)}>{s.kind==='hold'?'BLACK':String(s.index+1).padStart(3,'0')} · {f?f.columns.flatMap(c=>c.lines).join(' / '):blockMap.get(s.blockId)?.text}</button>})}<button type="button" onClick={()=>setSourceSelection(null)}>닫기</button></div>}
+ {deck&&linked&&(!target||links.invalid.length>0)&&<small>일부 원문 연결을 확인할 수 없습니다. 위치를 추정하지 않습니다.</small>}
  {ready?.error&&<p role="alert">{ready.error} · 분석 결과를 수정하여 다시 가져오세요.</p>}
  {issue&&<><p role="status">{pending.length}개 확인 필요</p><article className="ai-issue"><strong>{issue.detail}</strong>
  {issue.code==='pdf-order'&&<><p>원본 PDF와 추출 순서를 대조하세요. 추출되지 않은 내용은 자동 복구되지 않습니다.</p><details><summary>추출 원문 전체 보기</summary><div className="ai-question-list">{request.rows.map(r=><SourceText key={r.id} row={r}/>)}</div></details></>}
@@ -93,8 +103,8 @@ export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,o
  {issue.modes&&<label>가창 방식<select aria-label="표 가창 방식" value={mode} onChange={e=>setMode(e.target.value)}><option value="" disabled>선택</option>{issue.modes.map(m=><option key={m} value={m}>{m==='overlap'?'동시 가창':'순차 가창'}</option>)}</select></label>}
  {batch&&!editing&&<div className="ai-batch"><label className="ai-final"><input type="checkbox" checked={batchSelected} disabled={busy} onChange={e=>setBatchChoice(e.target.checked?batchKey:null)}/> 동일한 문장 끝 {batch.label} 제외 {batch.items.length}개에 모두 적용</label><details><summary>적용 대상 {batch.items.length}개 보기</summary><div className="ai-question-list">{batch.items.map(item=><div key={item.id} className="ai-batch-row"><small>{item.location}</small><div className="ai-source-text">{item.text}</div><small>송출 가사</small><div>{item.caption}</div></div>)}</div></details></div>}
  {issue.blocking?<small>분류를 수정하거나 원본·질문 답변을 다시 확인해야 합니다.</small>:<button className="primary" disabled={busy||!!editing||!!issue.modes&&!mode} onClick={approve}>{batchSelected?batch.items.length+'개 일괄 확인':'확인'}</button>}</article></>}
- {deck&&<><p role="status">{deck.frames.length}개 송출 큐 · 원본 {ready.outcome.audit.rowCount}개 검증 완료</p><div className="draft-preview"><small>{at+1} / {reader.length} · {step?.kind==='hold'?(labels[sourceBlock.kind]+' · BLACK'):'송출 미리보기'}</small><OperatorCaption view={frame} variant="preview" exact compactDiagnostics/><div className="draft-preview-heading"><button aria-label="이전 검수 항목" disabled={at===0} onClick={()=>setCursor(i=>Math.max(0,i-1))}>←</button><small>{frame.columns.map(c=>c.actor).filter(Boolean).join(' · ')}</small><button aria-label="다음 검수 항목" disabled={at>=reader.length-1} onClick={()=>setCursor(i=>Math.min(reader.length-1,i+1))}>→</button></div>{linkedBlocks.map(b=><div key={b.id} className="ai-source-text">{b.text}</div>)}</div>
- <details><summary>전체 대본 보기</summary><div className="ai-question-list">{deck.blocks.map(b=>{const i=readerIndex.get(b.id),s=reader[i],label=s?.kind==='hold'?labels[b.kind]+' · BLACK':s?.kind==='cue'?String(s.index+1).padStart(3,'0')+' · '+(labels[b.kind]??b.kind):labels[b.kind]??b.kind;return i===undefined?<div key={b.id} className="ai-reader-row ai-reader-context"><small>{label}</small><span>{b.text||'빈 문단'}</span></div>:<button key={b.id} type="button" className="ai-reader-row" onClick={()=>setCursor(i)}><small>{label}</small><span>{b.text}</span></button>})}</div></details>
+ {deck&&<><p role="status">{deck.frames.length}개 송출 큐 · 원본 {ready.outcome.audit.rowCount}개 검증 완료</p><div className="draft-preview"><small>{at+1} / {reader.length} · {step?.kind==='hold'?(labels[sourceBlock.kind]+' · BLACK'):'송출 미리보기'}</small><OperatorCaption view={frame} variant="preview" exact compactDiagnostics/><div className="draft-preview-heading"><button aria-label="이전 검수 항목" disabled={at===0} onClick={()=>goTo(Math.max(0,at-1))}>←</button><small>{frame.columns.map(c=>c.actor).filter(Boolean).join(' · ')}</small><button aria-label="다음 검수 항목" disabled={at>=reader.length-1} onClick={()=>goTo(Math.min(reader.length-1,at+1))}>→</button></div>{linkedBlocks.map(b=><div key={b.id} className="ai-source-text">{b.text}</div>)}</div>
+ <details><summary>전체 대본 보기</summary><div className="ai-question-list">{deck.blocks.map(b=>{const i=readerIndex.get(b.id),s=reader[i],label=s?.kind==='hold'?labels[b.kind]+' · BLACK':s?.kind==='cue'?String(s.index+1).padStart(3,'0')+' · '+(labels[b.kind]??b.kind):labels[b.kind]??b.kind;return i===undefined?<div key={b.id} className="ai-reader-row ai-reader-context"><small>{label}</small><span>{b.text||'빈 문단'}</span></div>:<button key={b.id} type="button" className="ai-reader-row" onClick={()=>goTo(i)}><small>{label}</small><span>{b.text}</span></button>})}</div></details>
  <label className="ai-final"><input type="checkbox" checked={final} onChange={e=>setFinal(e.target.checked)}/> 전체 대본과 송출 순서를 확인했습니다.</label><small>리허설용 JSON입니다. 실제 공연 타이밍은 리허설에서 확인하세요.</small><button className="primary" disabled={busy||!final} onClick={()=>onExport(deck)}>공연 JSON 내보내기</button></>}
  <details><summary>분석 결과 교체</summary><JsonInput label="AI 분석 결과 다시 가져오기" busy={busy} onFile={f=>importFile(f,'result')}/></details>
  </>}
