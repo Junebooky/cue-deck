@@ -24,3 +24,5 @@ The request includes a compact machine-readable response contract so a future pr
 
 ## P07 file-exchange UI
 The existing import dialog defaults to AI 대본 제작 after PDF/DOCX extraction; original inspection and the manual profile/caption path remain in a collapsed disclosure. Export the request, import validated questions, answer from real source examples, export answers, import the response, resolve source-bound exceptions and preview the reader sequence (including BLACK holds) before explicitly confirming export. No provider API or automatic document upload. Local correction supports row type, voice mode and existing span role/actor/reason; complex offset corrections require a corrected response file. Review is session-local; exit or file replacement can discard it. Export remains draft-rehearsal, not live activation.
+
+Exact, locally verified `actor: text` or tab-delimited speaker prefixes no longer require separate row-level approval for solo lyrics. Other omissions and uncertain labels still require review. The final full-source list includes headings, directions, blank rows, grouped source blocks and BLACK reader holds; preview follows actual reader steps.

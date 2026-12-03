@@ -19,6 +19,15 @@ function simpleTable(rows){
  if(rows.length<2||rows.length>3)return false;
  return rows.every((r,i)=>r.tablePath.length===1&&r.tablePath[0].cell===i&&(!r.tablePath[0].gridSpan||r.tablePath[0].gridSpan==='1')&&!r.tablePath[0].vMerge);
 }
+// Ordinary, exact actor labels are source metadata, not omitted lyrics.
+function exactSpeakerPrefix(row,a){
+ if(a.kind!=='lyric'||a.voiceMode!=='solo'||!a.parts?.some(p=>p.role==='speaker'))return false;
+ const first=a.parts.findIndex(p=>p.role==='caption');if(first<=0)return false;
+ const before=a.parts.slice(0,first),after=a.parts.slice(first),start=after[0].start,actor=after[0].actor;
+ if(!before.every(p=>p.role==='speaker'||p.role==='whitespace')||!after.every(p=>p.role==='caption'||p.role==='whitespace'))return false;
+ const match=row.text.slice(0,start).match(/^\s*([^:\n\r：\t]{1,32})[:：\t][ \t]*$/u);
+ return !!match&&match[1].trim()===actor&&sourceActorPrefix(row.text)?.actor===actor;
+}
 // Approval records are intentionally separate from the AI response. The signature
 // ties each confirmation to the exact normalized assignment or table contents.
 export function analysisReviewItems(evidence,confirmed,response){
@@ -28,7 +37,7 @@ export function analysisReviewItems(evidence,confirmed,response){
  for(const a of validated.assignments){
   const row=rowById.get(a.id);
   if(a.kind==='review'||a.voiceMode==='unresolved')ask('row:'+a.id,'unresolved','문장 유형 또는 가창 방식을 확정하세요.',a,{blocking:true,rowIds:[a.id]});
-  else if(a.needsReview)ask('row:'+a.id,'source-annotation','화자·제외 범위 또는 동시 가창을 확인하세요.',a,{rowIds:[a.id]});
+  else if(a.needsReview&&!exactSpeakerPrefix(row,a))ask('row:'+a.id,'source-annotation','화자·제외 범위 또는 동시 가창을 확인하세요.',a,{rowIds:[a.id]});
   // A confirmed example is the minimum enforceable semantic link to a question.
   // Free-form patterns outside examples cannot be proven by a deterministic checker.
   for(const q of confirmed.questions??[]){

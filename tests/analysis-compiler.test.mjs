@@ -27,7 +27,7 @@ test('automatically groups consecutive solo rows and preserves all original BLAC
  assert.deepEqual(out.deck.frames[0].sourceBlockIds,['source-a','source-b']);
 });
 test('human confirmation is bound to exclusions; unresolved and answer conflicts cannot be clicked through',()=>{
- const f=fixture([para('a','지수: 가사')],[{id:'a',kind:'lyric',voiceMode:'solo',parts:[{start:0,end:4,role:'speaker',reason:'화자'},{start:4,end:6,role:'caption',actor:'지수'}]}]);
+ const f=fixture([para('a','지수: 가사,')],[{id:'a',kind:'lyric',voiceMode:'solo',parts:[{start:0,end:4,role:'speaker',reason:'화자'},{start:4,end:6,role:'caption',actor:'지수'},{start:6,end:7,role:'exclude-review',reason:'쉼표 제외'}]}]);
  assert.equal(f.run().status,'review-required');assert.equal(f.run(approve(f)).deck.frames[0].columns[0].lines[0],'가사');
  const stale=approve(f);stale.decisions[0].signature+='x';assert.equal(f.run(stale).deck,null);
  const conflict=fixture([para('a','가사')],[lyric('a','가사')],[{id:'q',pattern:'일반 글씨',prompt:'무엇인가요?',exampleRowIds:['a'],options:['lyric','dialogue','review']}],{q:'dialogue'});
@@ -59,4 +59,11 @@ test('independent coverage audit rejects mutated text, missing/duplicate ranges 
  check(d=>{d.frames[0].sourceTrace[0].lines.push(d.frames[0].sourceTrace[0].lines[0]);d.frames[0].columns[0].lines.push('첫 줄')});
  check(d=>{d.frames[0].sourceTrace[0].lines.reverse();d.frames[0].columns[0].lines.reverse()});
  check(d=>d.blocks.pop());
+});
+
+test('exact literal actor labels do not require redundant individual confirmation',()=>{
+ const f=fixture([para('a','지수: 가사')],[{id:'a',kind:'lyric',voiceMode:'solo',parts:[{start:0,end:4,role:'speaker',reason:'화자'},{start:4,end:6,role:'caption',actor:'지수'}]}]);
+ assert.equal(f.run().status,'draft-rehearsal');assert.equal(f.run().deck.frames[0].columns[0].lines[0],'가사');
+ const wrong=structuredClone(f.response);wrong.assignments[0].parts[1].actor='다른 배우';
+ assert.equal(compileAnalysis(f.ev,f.answers,wrong,f.options).status,'review-required');
 });
