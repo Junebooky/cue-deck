@@ -165,7 +165,8 @@
 .focus-output.on-air{color:#f4a9b0}.focus-output.waiting,.focus-output.testing{color:#f3ce8e}
 .focus-scene{min-width:0;overflow:hidden;text-overflow:ellipsis;max-width:32%}
 .console.performance-focus .script{padding:4px}
-.console.performance-focus .script-title,.console.performance-focus .script-legend,.console.performance-focus .script-location,.console.performance-focus .reader-status{display:none}
+.console.performance-focus .script-title,.console.performance-focus .script-legend,.console.performance-focus .script-location{display:none}
+.console.performance-focus .reader-status.is-hold{color:#e2c28e;padding:4px 6px;flex-shrink:0}
 .console.performance-focus .search:not(.search-open){display:none}
 .console.performance-focus .search{margin:2px 4px 5px}
 .console.performance-focus .monitors .width-edit-button{display:none}
@@ -325,8 +326,10 @@
 .transport .transport-opening{display:grid;place-items:center;flex:0 0 46px;padding:6px;color:#b6c0cf}
 .transport .transport-navigation{display:flex;flex:1;min-width:0;gap:6px}
 .transport .transport-navigation>button{display:grid;place-items:center;flex:1;min-width:0;padding:5px 12px;border-radius:7px}
-.transport .transport-black{flex:0 0 114px;background:#0c0d10;border-color:#69717d;font-weight:700;font-variant-numeric:tabular-nums}
+.transport .transport-black{display:flex;align-items:center;justify-content:center;gap:7px;flex:0 0 114px;background:#0c0d10;border-color:#69717d;font-weight:700;font-variant-numeric:tabular-nums;padding-inline:8px}.transport .transport-black>svg{flex-shrink:0}
 .transport .transport-black:hover:not(:disabled){background:#23262d;border-color:#a4adba}
+.transport .transport-black[data-action=restore]{background:#304560;border-color:#81a7e0;color:#e0ebff}
+.transport .transport-black[data-action=restore]:hover:not(:disabled){background:#3b5474;border-color:#a8c6f3}
 .notes-filter-bar{display:flex;align-items:center;gap:8px;min-width:0}
 .notes-status-tabs{display:flex;flex:1;gap:3px;min-width:0;background:#171b21;border:1px solid #343b46;border-radius:7px;padding:3px}
 .notes-status-tabs button{flex:1;min-width:0;border:1px solid transparent;background:transparent;padding:6px 8px;white-space:nowrap;font-size:12px;color:#aeb8c7}
@@ -385,3 +388,11 @@
 .console .focus-toolbar-menu button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;width:100%;min-height:34px;padding:7px 9px;border:1px solid transparent;border-radius:6px;background:transparent;color:#e0e5ee;font-size:12px}
 .console .focus-toolbar-menu button:hover:not(:disabled),.console .focus-toolbar-menu button:focus-visible{background:#343e4d;border-color:#4a576b}
 .focus-toolbar-menu small,.focus-toolbar-menu b{font-size:11px;color:#b1bdce;font-weight:500;white-space:nowrap}
+
+/* Keep editing targets in the layout; reveal on pointer interaction or keyboard focus.
+   Coarse-pointer devices retain the existing visible controls. */
+@media (hover:hover) and (pointer:fine){
+ .console:not(.performance-focus) .script-scroll :is(.cue-edit-icon,.insert-plus){opacity:0}
+ .console:not(.performance-focus) .script-scroll :is(.block,.cue-group-header,.cue-group-extra,.opening-script-card):is(:hover,:focus-within) :is(.cue-edit-icon,.insert-plus),
+ .console:not(.performance-focus) .script-scroll :is(.cue-edit-icon,.insert-plus):is(:hover,:focus-visible,[aria-expanded=true]){opacity:1}
+}
