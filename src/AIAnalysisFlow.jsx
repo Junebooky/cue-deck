@@ -12,6 +12,7 @@ import ActorPicker from './ActorPicker.jsx';
 import OperatorCaption from './OperatorCaption.jsx';
 import StudioReviewWorkspace from './StudioReviewWorkspace.jsx';
 import StudioReviewOverview from './StudioReviewOverview.jsx';
+import StudioReferenceProtection from './StudioReferenceProtection.jsx';
 import {reviewOverview} from './studio-review-overview.mjs';
 const baseName=s=>s.replace(/\.[^.]+$/,'');
 const roleLabels={caption:'송출',speaker:'배우 표기',marker:'작성 표기',whitespace:'공백', 'exclude-review':'제외 제안'};
@@ -32,7 +33,7 @@ function Correction({row,assignment,actors,onSave,onCancel}){
  {draft.parts&&<small>원문 범위 분할 자체가 잘못된 경우 수정된 분석 결과를 다시 가져오세요.</small>}
  {error&&<p role="alert">{error}</p>}<footer><button onClick={onCancel}>취소</button><button className="primary" disabled={draft.kind==='review'||draft.voiceMode==='unresolved'} onClick={()=>{try{onSave(draft)}catch(e){setError(e.message)}}}>수정 적용</button></footer></div>;
 }
-export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,renderOriginal,onBack,onExport}){
+export default function AIAnalysisFlow({evidence,referenceDeck,initial,onSnapshot,saveStatus,renderOriginal,onBack,onExport}){
  const request=useMemo(()=>buildAnalysisRequest(evidence),[evidence]),name=baseName(evidence.source.name);
  const [title,setTitle]=useState(initial?.title??name.slice(0,100)),[questionFile,setQuestionFile]=useState(initial?.questionFile??null),[answers,setAnswers]=useState(initial?.answers??{}),[confirmed,setConfirmed]=useState(initial?.confirmed??null),[response,setResponse]=useState(initial?.response??null),[decisions,setDecisions]=useState(initial?.decisions??[]),[stage,setStage]=useState(initial?.stage??'questions'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[mode,setMode]=useState(''),[editing,setEditing]=useState(null),[cursor,setCursor]=useState(initial?.cursor??0),[final,setFinal]=useState(false);
  const [profiles,setProfiles]=useState([]),[profilesReady,setProfilesReady]=useState(false),[profileName,setProfileName]=useState(initial?.profileName??''),[profileError,setProfileError]=useState('');
@@ -49,6 +50,8 @@ export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,r
   const outcome=compileAnalysis(evidence,confirmed,response,{review:makeReviewRecord(request,kept),title,productionId:'studio-'+request.sourceSha256.slice(0,24)});
   return {analysis,outcome};
  }catch(e){return {error:e.message}}},[evidence,request,confirmed,response,decisions,title]);
+ const [referenceOpen,setReferenceOpen]=useState(false);
+ const viewingReference=!!referenceDeck&&referenceOpen;
  const [issueId,setIssueId]=useState(null),[issueFilter,setIssueFilter]=useState('all');
  const pending=ready?.outcome?.issues??[],deck=ready?.outcome?.deck;
  const overview=reviewOverview(ready?.analysis?.issues??[],pending,issueFilter,issueId),issue=overview.selected;
@@ -74,11 +77,11 @@ export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,r
  const readerIndex=useMemo(()=>{const map=new Map();reader.forEach((s,i)=>{const ids=s.kind==='cue'?(deck.frames[s.index].sourceBlockIds??[s.blockId]):[s.blockId];ids.forEach(id=>{if(!map.has(id))map.set(id,i)})});return map},[reader,deck]);
  const reviewRows=useMemo(()=>{if(!deck)return [];const byAnchor=new Map();reader.forEach((s,i)=>{const a=byAnchor.get(s.blockId)??[];a.push({index:i});byAnchor.set(s.blockId,a)});return deck.blocks.flatMap(b=>byAnchor.get(b.id)??(readerIndex.has(b.id)?[]:[{context:b}]))},[deck,reader,readerIndex]);
  const actors=useMemo(()=>{const as=ready?.analysis?.validated?.assignments??[],rows=request.rows.map((r,i)=>({...r,kind:as[i]?.kind??'review'}));return [...new Set([...sourceCast(rows),...as.flatMap(a=>a.parts?.filter(p=>p.role==='caption'&&p.actor).map(p=>p.actor)??[])])].sort((a,b)=>a.localeCompare(b,'ko'))},[request,ready]);
- function resetResult(){setIssueId(null);setIssueFilter('all');setBatchChoice(null);setResponse(null);setDecisions([]);setFinal(false);setCursor(0);setEditing(null);setMode('')}
+ function resetResult(){setReferenceOpen(false);setIssueId(null);setIssueFilter('all');setBatchChoice(null);setResponse(null);setDecisions([]);setFinal(false);setCursor(0);setEditing(null);setMode('')}
  async function importFile(file,type){const id=++token.current;setBusy(true);setError('');try{
   const value=await readAnalysisFile(file);if(id!==token.current)return;
   if(type==='questions'){const questions=validateQuestions(request,value);setQuestionFile({...value,questions});setAnswers(suggestAnswers(request,questions,selectedProfile));setConfirmed(null);resetResult()}
-  else{validateAnalysisResult(request,confirmed,value);setIssueId(null);setIssueFilter('all');setBatchChoice(null);setResponse(value);setDecisions([]);setFinal(false);setEditing(null);setCursor(0);setMode('');setStage('review')}
+  else{validateAnalysisResult(request,confirmed,value);setReferenceOpen(false);setIssueId(null);setIssueFilter('all');setBatchChoice(null);setResponse(value);setDecisions([]);setFinal(false);setEditing(null);setCursor(0);setMode('');setStage('review')}
  }catch(e){if(id===token.current)setError(e.message)}finally{if(id===token.current)setBusy(false)}}
  async function confirmAnswers(){setBusy(true);setError('');setProfileError('');try{
   const result=confirmAnalysisAnswers(request,questionFile,answers);
@@ -90,7 +93,7 @@ export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,r
  function renderQuestion(q){return <article key={q.id}><strong>{q.prompt}</strong>{q.exampleRowIds.map(id=><SourceText key={id} row={rowMap.get(id)}/>)}<select aria-label={q.prompt} value={answers[q.id]??''} onChange={e=>{const value=e.target.value;setAnswers(a=>({...a,[q.id]:value}));setConfirmed(null);resetResult()}}><option value="" disabled>유형 선택</option>{q.options.map(k=><option key={k} value={k}>{labels[k]}</option>)}</select></article>}
  function approve(){if(!issue||issue.blocking||issue.modes&&!issue.modes.includes(mode)||busy||editing)return;setDecisions(d=>batchSelected?approvePunctuationBatch(ready.analysis,pending,issue,d):[...d.filter(x=>x.id!==issue.id),{id:issue.id,signature:issue.signature,approved:true,...(issue.modes?{mode}:{})}]);setBatchChoice(null);setMode('');setEditing(null);setFinal(false)}
  function correct(assignment){const next=replaceAssignment(evidence,request,confirmed,response,assignment,decisions);setBatchChoice(null);setResponse(next.response);setDecisions(next.decisions);setEditing(null);setMode('');setFinal(false);setCursor(0)}
- const back=()=>{if(busy)return;if(stage==='questions')onBack();else if(stage==='result'){setStage('questions');setError('')}else{setStage('result');setError('');setFinal(false);setEditing(null)}};
+ const back=()=>{if(busy)return;if(viewingReference){setReferenceOpen(false);return;}if(stage==='questions')onBack();else if(stage==='result'){setStage('questions');setError('')}else{setStage('result');setError('');setFinal(false);setEditing(null)}};
  return <section className={'ai-flow'+(stage==='review'?' studio-review':'')}>
  <header><div className="ai-flow-heading"><h3>{stage==='questions'?'작성 규칙 확인':stage==='result'?'분석 결과 가져오기':'대본 검수'}</h3><span className="studio-save-state" data-state={saveStatus?.state} data-testid="studio-save-status" aria-live="polite">{saveStatus?.state==='error'?'저장 실패':saveStatus?.state==='saved'?(saveStatus.message||'저장됨'):'저장 중…'}</span><small>{stage==='questions'||stage==='result'?'2 / 3':'3 / 3'}</small></div><p>{name} · 외부 AI 파일 연동</p>{saveStatus?.state==='error'&&<p role="alert">{saveStatus.message} · 종료하면 최신 변경 내용이 유실될 수 있습니다.</p>}</header>
  {stage==='questions'&&<>
@@ -105,8 +108,9 @@ export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,r
  </>}
  {stage==='result'&&<><p>내보낸 답변 JSON을 같은 AI 대화에 전달하고, 전체 분석 결과 JSON을 가져오세요.</p><JsonInput label="AI 분석 결과 가져오기" busy={busy} onFile={f=>importFile(f,'result')}/><button disabled={busy} onClick={()=>downloadAnalysis(confirmed,name+'.answers.json')}>답변 다시 내보내기</button>{response&&<button disabled={busy} className="primary" onClick={()=>setStage('review')}>검수 계속하기</button>}</>}
  {stage==='review'&&<>
- <StudioReviewWorkspace activeKey={deck?(editing?'edit:'+editing:step?.key):issue?.id} canNavigate={!!deck&&!busy&&!editing} onNavigate={delta=>goTo(Math.max(0,Math.min(reader.length-1,at+delta)))} left={listRef=><>
- <div className="studio-pane-heading"><strong>{deck?'생성 자막':'자막 검수'}</strong></div>
+ <StudioReviewWorkspace activeKey={viewingReference?'reference':deck?(editing?'edit:'+editing:step?.key):issue?.id} canNavigate={!viewingReference&&!!deck&&!busy&&!editing} onNavigate={delta=>goTo(Math.max(0,Math.min(reader.length-1,at+delta)))} left={listRef=><>
+ <div className="studio-pane-heading"><strong>{viewingReference?'기존 공연 자막':deck?'생성 자막':'자막 검수'}</strong>{referenceDeck&&<button type="button" className="studio-reference-toggle" disabled={busy||!!editing} aria-pressed={viewingReference} onClick={()=>{setReferenceOpen(v=>!v);setFinal(false);setSourceSelection(null);setMode('');setBatchChoice(null);setJump(n=>n+1)}}>{viewingReference?'AI 자막 검수로 돌아가기':'기존 공연 수정 이력'}</button>}</div>
+ {viewingReference?<StudioReferenceProtection key={referenceDeck.productionId+':'+referenceDeck.revision} deck={referenceDeck}/>:<>
  <StudioReviewOverview overview={overview} deck={deck} rowCount={ready?.outcome?.audit?.rowCount} readerCount={reader.length} disabled={!!editing||busy} onFilter={chooseFilter}/>
  {!deck&&overview.filtered.length>1&&<label className="studio-issue-selector">확인 항목<select aria-label="확인 항목 선택" disabled={!!editing||busy} value={issue.id} onChange={e=>chooseIssue(e.target.value)}>{overview.filtered.map((p,i)=><option key={p.id} value={p.id}>{i+1}. {(p.rowIds??[]).map(id=>rowMap.get(id)?.location).filter(Boolean).join(' · ')} · {p.detail}</option>)}</select></label>}
   {deck&&<><div className="draft-preview"><small>{at+1} / {reader.length} · {step?.kind==='hold'?(labels[sourceBlock.kind]+' · BLACK'):'송출 미리보기'}</small><OperatorCaption view={frame} variant="preview" exact compactDiagnostics/><div className="draft-preview-heading"><button aria-label="이전 검수 항목" disabled={at===0||!!editing||busy} onClick={()=>goTo(Math.max(0,at-1))}>←</button><small>{frame.columns.map(c=>c.actor).filter(Boolean).join(' · ')}</small><button aria-label="다음 검수 항목" disabled={at>=reader.length-1||!!editing||busy} onClick={()=>goTo(Math.min(reader.length-1,at+1))}>→</button></div>{editableIds.length>0&&!editing&&<button className="studio-edit-cue" disabled={busy} onClick={()=>openFinalEdit(editableIds[0])}>수정</button>}{step?.kind==='hold'&&<div className="studio-hold-text">{sourceBlock?.actor&&<small>{sourceBlock.actor}</small>}<span>{sourceBlock?.text}</span></div>}</div></>}
@@ -119,11 +123,11 @@ export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,r
  {issue.modes&&<label>가창 방식<select aria-label={issue.code==='pdf-layout'?'PDF 가창 방식':'표 가창 방식'} value={mode} onChange={e=>setMode(e.target.value)}><option value="" disabled>선택</option>{issue.modes.map(m=><option key={m} value={m}>{m==='overlap'?'동시 가창':'순차 가창 (추출 순서)'}</option>)}</select></label>}
  {batch&&!editing&&<div className="ai-batch"><label className="ai-final"><input type="checkbox" checked={batchSelected} disabled={busy} onChange={e=>setBatchChoice(e.target.checked?batchKey:null)}/> 동일한 문장 끝 {batch.label} 제외 {batch.items.length}개에 모두 적용</label><details><summary>적용 대상 {batch.items.length}개 보기</summary><div className="ai-question-list">{batch.items.map(item=><div key={item.id} className="ai-batch-row"><small>{item.location}</small><div className="ai-source-text">{item.text}</div><small>송출 가사</small><div>{item.caption}</div></div>)}</div></details></div>}
  {issue.blocking?<small>분류를 수정하거나 원본·질문 답변을 다시 확인해야 합니다.</small>:<button className="primary" disabled={busy||!!editing||!!issue.modes&&!mode} onClick={approve}>{batchSelected?batch.items.length+'개 일괄 확인':'확인'}</button>}</article></>}</div>}
- </>} right={<><div className="studio-pane-heading"><strong>원본 문서</strong></div> {renderOriginal?.({embedded:true,target:linked?sourceTarget:null,onSelectRows:linked&&deck&&!editing&&!busy?selectSource:undefined,linked,onToggleLink:()=>{setLinked(x=>!x);setSourceSelection(null);setJump(n=>n+1)}})}</>}/>
- <div className="studio-review-actions">{deck&&<div className="studio-final-actions">
+ </>}</>} right={<><div className="studio-pane-heading"><strong>원본 문서</strong></div>{viewingReference&&<small>새로 가져온 원본입니다. 기존 공연과의 연결은 아직 확인하지 않았어요.</small>} {renderOriginal?.({embedded:true,target:!viewingReference&&linked?sourceTarget:null,onSelectRows:!viewingReference&&linked&&deck&&!editing&&!busy?selectSource:undefined,linked:!viewingReference&&linked,onToggleLink:viewingReference?undefined:()=>{setLinked(x=>!x);setSourceSelection(null);setJump(n=>n+1)}})}</>}/>
+ <div className="studio-review-actions">{!viewingReference&&deck&&<div className="studio-final-actions">
  <label className="ai-final"><input type="checkbox" checked={final} disabled={!!editing||busy} onChange={e=>setFinal(e.target.checked)}/> 전체 대본과 송출 순서를 확인했습니다.</label><small>리허설용 JSON입니다. 실제 공연 타이밍은 리허설에서 확인하세요.</small><button className="primary" disabled={busy||!final||!!editing} onClick={()=>onExport(deck)}>공연 JSON 내보내기</button></div>}
  
- <details><summary>분석 결과 교체</summary><JsonInput label="AI 분석 결과 다시 가져오기" busy={busy||!!editing} onFile={f=>importFile(f,'result')}/></details>
+ {!viewingReference&&<details><summary>분석 결과 교체</summary><JsonInput label="AI 분석 결과 다시 가져오기" busy={busy||!!editing} onFile={f=>importFile(f,'result')}/></details>}
  </div>
  </>}
  {error&&<p role="alert">{error}</p>}{busy&&<p role="status">파일 확인 중</p>}
