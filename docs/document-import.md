@@ -18,3 +18,6 @@ The caption editor focuses on one source row at a time (pending/all), offers an 
 
 ## Local cast picker and consecutive solo grouping
 Reuse the established ActorPicker for both singer fields. Candidates come from labelled lyric/dialogue source lines and confirmed manual names; unlabelled cast lists and unusual styles may need manual input. Adjacent approved Word body one-line solo rows with matching actors can share a two-line cue, with explicit sourceBlockIds. Never group across tables, PDF rows, different actors, non-lyric/blank rows or a manual separation. Final preview/export reflects grouped frames; per-row edit preview remains local. External LLM API integration is deferred by request; no provider/key/settings or network calls added.
+
+## AI-first analysis contract (P01–P04)
+The existing source export includes `analysisRequest` when the original SHA-256 is available. The request contains the versioned Master Rules and extracted source rows. See [AI analysis contract](ai-analysis.md). This is preparation for a provider-independent two-stage question/answer and classification protocol. No external provider is called, and the application does not yet import AI responses through UI or compile them automatically. The validated result is an unapproved draft.

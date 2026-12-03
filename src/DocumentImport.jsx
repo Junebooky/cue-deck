@@ -1,6 +1,7 @@
 import React,{useRef,useState,useMemo,useEffect} from 'react';
 import {documentType,evidenceRows,MAX_DOCUMENT_BYTES} from './document-evidence.mjs';
 import './document-import.css';
+import {buildAnalysisRequest} from './analysis-protocol.mjs';
 import ScriptProfile from './ScriptProfile.jsx';
 import ScriptReview from './ScriptReview.jsx';
 import CaptionDraft from './CaptionDraft.jsx';
@@ -25,7 +26,7 @@ export default function DocumentImport(){
   }catch(e){if(current())setError(e.message||'문서 분석에 실패했습니다.')}finally{if(current()){setBusy(false);setProgress('')}}
  }
  function exportDeck(deck){const url=URL.createObjectURL(new Blob([JSON.stringify(deck,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=data.source.name.replace(/\.[^.]+$/,'')+'.cuedeck.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
- function download(){if(!data)return;const url=URL.createObjectURL(new Blob([JSON.stringify(analysis?{...data,analysis,review:approval??{schemaVersion:1,status:'draft',assignments:reviewed}}:data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=data.source.name.replace(/\.[^.]+$/,'')+'.source.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+ function download(){if(!data)return;let analysisRequest=null;try{analysisRequest=buildAnalysisRequest(data)}catch{/* Raw evidence remains exportable when a request cannot be bound to a hash. */}const payload={...data,...(analysisRequest?{analysisRequest}:{}),...(analysis?{analysis,review:approval??{schemaVersion:1,status:'draft',assignments:reviewed}}:{})};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=data.source.name.replace(/\.[^.]+$/,'')+'.source.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
  if(data&&stage==='profile')return <ScriptProfile rows={rows} initial={analysis?.profile} onBack={()=>setStage('source')} onConfirm={value=>{setAnalysis(value);setApproval(null);setDrafts({});setStage('source')}}/>;
  if(data&&analysis&&stage==='review')return <ScriptReview rows={rows} analysis={analysis} overrides={overrides} onChange={(id,kind)=>{setOverrides(o=>({...o,[id]:kind}));setApproval(null);setDrafts({})}} onApprove={value=>{setApproval(value);setStage('source')}} onBack={()=>setStage('source')}/>;
  if(data&&analysis&&approval&&stage==='captions')return <CaptionDraft rows={rows} approval={approval} profile={analysis.profile} source={data.source} drafts={drafts} onChange={(id,d)=>setDrafts(all=>({...all,[id]:d}))} onBack={()=>setStage('source')} onExport={exportDeck}/>;

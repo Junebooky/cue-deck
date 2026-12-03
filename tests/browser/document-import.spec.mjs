@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
 import {zipSync,strToU8} from 'fflate';
 test('local Word source import retains formatting and never changes live deck',async({page})=>{
  const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -9,7 +10,7 @@ test('local Word source import retains formatting and never changes live deck',a
  const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});await dialog.getByLabel('원본 대본 파일').setInputFiles({name:'fixture.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer});
  const rows=dialog.locator('.document-rows article');await expect(rows).toHaveCount(3);await expect(rows.first()).toContainText('테스트 가사 대사');await expect(rows.nth(1)).toContainText('왼쪽');await expect(rows.nth(2)).toContainText('오른쪽');
  await expect(rows.first().locator('span').first()).toHaveCSS('font-weight','700');
- const download=page.waitForEvent('download');await dialog.getByRole('button',{name:'원본 분석 JSON 내보내기'}).click();expect((await download).suggestedFilename()).toBe('fixture.source.json');
+ const download=page.waitForEvent('download');await dialog.getByRole('button',{name:'원본 분석 JSON 내보내기'}).click();const exported=await download;expect(exported.suggestedFilename()).toBe('fixture.source.json');const payload=JSON.parse(await readFile(await exported.path(),'utf8'));expect(payload.analysisRequest.artifactType).toBe('cue-deck-analysis-request');expect(payload.analysisRequest.sourceSha256).toBe(payload.source.sha256);expect(payload.analysisRequest.rows.map(r=>r.text)).toEqual(['테스트 가사 대사','왼쪽','오른쪽']);
  await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.live-label')).toHaveText(before,{useInnerText:true});
 });
 
