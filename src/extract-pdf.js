@@ -1,10 +1,13 @@
 import {MAX_PDF_PAGES,pdfPageEvidence} from './document-evidence.mjs';
-export async function extractPdf(bytes,onProgress=()=>{}){
+export async function openPdfTask(bytes){
  const pdfjs=await import('pdfjs-dist');
  const worker=await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
  pdfjs.GlobalWorkerOptions.workerSrc=worker.default;
  const base=new URL('./document-assets/',document.baseURI).href;
- const task=pdfjs.getDocument({data:bytes,isEvalSupported:false,cMapUrl:base+'cmaps/',cMapPacked:true,standardFontDataUrl:base+'standard_fonts/',useSystemFonts:true,disableFontFace:true});
+ return pdfjs.getDocument({data:bytes.slice(),isEvalSupported:false,cMapUrl:base+'cmaps/',cMapPacked:true,standardFontDataUrl:base+'standard_fonts/',useSystemFonts:true,disableFontFace:true,enableXfa:false});
+}
+export async function extractPdf(bytes,onProgress=()=>{}){
+ const task=await openPdfTask(bytes);
  try{
   const doc=await task.promise;
   if(doc.numPages>MAX_PDF_PAGES)throw Error('PDF는 최대 '+MAX_PDF_PAGES+'쪽까지 분석할 수 있습니다.');

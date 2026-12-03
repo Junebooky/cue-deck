@@ -28,7 +28,7 @@ function Correction({row,assignment,actors,onSave,onCancel}){
  {draft.parts&&<small>원문 범위 분할 자체가 잘못된 경우 수정된 분석 결과를 다시 가져오세요.</small>}
  {error&&<p role="alert">{error}</p>}<footer><button onClick={onCancel}>취소</button><button className="primary" disabled={draft.kind==='review'||draft.voiceMode==='unresolved'} onClick={()=>{try{onSave(draft)}catch(e){setError(e.message)}}}>수정 적용</button></footer></div>;
 }
-export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,onBack,onExport}){
+export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,originalPanel,onBack,onExport}){
  const request=useMemo(()=>buildAnalysisRequest(evidence),[evidence]),name=baseName(evidence.source.name);
  const [title,setTitle]=useState(initial?.title??name.slice(0,100)),[questionFile,setQuestionFile]=useState(initial?.questionFile??null),[answers,setAnswers]=useState(initial?.answers??{}),[confirmed,setConfirmed]=useState(initial?.confirmed??null),[response,setResponse]=useState(initial?.response??null),[decisions,setDecisions]=useState(initial?.decisions??[]),[stage,setStage]=useState(initial?.stage??'questions'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[mode,setMode]=useState(''),[editing,setEditing]=useState(null),[cursor,setCursor]=useState(initial?.cursor??0),[final,setFinal]=useState(false);
  const [profiles,setProfiles]=useState([]),[profilesReady,setProfilesReady]=useState(false),[profileName,setProfileName]=useState(initial?.profileName??''),[profileError,setProfileError]=useState('');
@@ -85,6 +85,7 @@ export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,o
  </>}
  {stage==='result'&&<><p>내보낸 답변 JSON을 같은 AI 대화에 전달하고, 전체 분석 결과 JSON을 가져오세요.</p><JsonInput label="AI 분석 결과 가져오기" busy={busy} onFile={f=>importFile(f,'result')}/><button disabled={busy} onClick={()=>downloadAnalysis(confirmed,name+'.answers.json')}>답변 다시 내보내기</button>{response&&<button disabled={busy} className="primary" onClick={()=>setStage('review')}>검수 계속하기</button>}</>}
  {stage==='review'&&<>
+ {originalPanel}
  {ready?.error&&<p role="alert">{ready.error} · 분석 결과를 수정하여 다시 가져오세요.</p>}
  {issue&&<><p role="status">{pending.length}개 확인 필요</p><article className="ai-issue"><strong>{issue.detail}</strong>
  {issue.code==='pdf-order'&&<><p>원본 PDF와 추출 순서를 대조하세요. 추출되지 않은 내용은 자동 복구되지 않습니다.</p><details><summary>추출 원문 전체 보기</summary><div className="ai-question-list">{request.rows.map(r=><SourceText key={r.id} row={r}/>)}</div></details></>}
