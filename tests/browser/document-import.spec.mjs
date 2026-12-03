@@ -8,7 +8,7 @@ test('local Word source import retains formatting and never changes live deck',a
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 가져오기'})).toBeEnabled();
  const before=await page.locator('.live-label').innerText();await page.getByRole('button',{name:'대본 가져오기'}).click();
  const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});await dialog.getByLabel('원본 대본 파일').setInputFiles({name:'fixture.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer});
- const rows=dialog.locator('.document-rows article');await expect(rows).toHaveCount(3);await expect(rows.first()).toContainText('테스트 가사 대사');await expect(rows.nth(1)).toContainText('왼쪽');await expect(rows.nth(2)).toContainText('오른쪽');
+ await dialog.locator('.document-manual summary').first().click();const rows=dialog.locator('.document-rows article');await expect(rows).toHaveCount(3);await expect(rows.first()).toContainText('테스트 가사 대사');await expect(rows.nth(1)).toContainText('왼쪽');await expect(rows.nth(2)).toContainText('오른쪽');
  await expect(rows.first().locator('span').first()).toHaveCSS('font-weight','700');
  const download=page.waitForEvent('download');await dialog.getByRole('button',{name:'원본 분석 JSON 내보내기'}).click();const exported=await download;expect(exported.suggestedFilename()).toBe('fixture.source.json');const payload=JSON.parse(await readFile(await exported.path(),'utf8'));expect(payload.analysisRequest.artifactType).toBe('cue-deck-analysis-request');expect(payload.analysisRequest.sourceSha256).toBe(payload.source.sha256);expect(payload.analysisRequest.rows.map(r=>r.text)).toEqual(['테스트 가사 대사','왼쪽','오른쪽']);
  await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.live-label')).toHaveText(before,{useInnerText:true});
@@ -26,7 +26,7 @@ test('PDF worker reads text and flags blank pages without auto-activating',async
  await page.goto('/');await page.getByRole('button',{name:'대본 가져오기'}).click();
  const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});
  await dialog.getByLabel('원본 대본 파일').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:samplePdf()});
- await expect(dialog.locator('.document-rows')).toContainText('Original lyric',{timeout:20000});
+ await expect(dialog.getByRole('button',{name:'AI 대본 제작'})).toBeVisible();await dialog.locator('.document-manual summary').first().click();await expect(dialog.locator('.document-rows')).toContainText('Original lyric',{timeout:20000});
  await expect(dialog.locator('.document-rows')).toContainText('OCR 필요');
  await expect(dialog.locator('.document-summary')).toContainText('2쪽');
  await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
@@ -37,11 +37,11 @@ test('profile rules require explicit selection and can be reused without affecti
  const xml='<w:document xmlns:w="'+ns+'"><w:body><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>가사 예시</w:t></w:r></w:p><w:p><w:r><w:t>일반 문장</w:t></w:r></w:p></w:body></w:document>';
  const file={name:'rules.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(zipSync({'word/document.xml':strToU8(xml)}))};
  await page.goto('/');await page.getByRole('button',{name:'대본 가져오기'}).click();
- const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});await dialog.getByLabel('원본 대본 파일').setInputFiles(file);await dialog.getByRole('button',{name:'규칙 확인'}).click();
+ const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});await dialog.getByLabel('원본 대본 파일').setInputFiles(file);await dialog.locator('.document-manual summary').first().click();await dialog.getByRole('button',{name:'규칙 확인'}).click();
  await dialog.getByLabel('작품 이름').fill('작품 A');await expect(dialog.getByRole('button',{name:'규칙 저장'})).toBeDisabled();
  await dialog.getByLabel('굵은 글씨').selectOption('lyric');await expect(dialog.getByRole('status')).toContainText('1개 규칙 일치');await dialog.getByRole('button',{name:'규칙 저장'}).click();
  await expect(dialog.getByRole('status')).toContainText('1개 개별 확인 필요');await dialog.getByRole('button',{name:'닫기'}).click();
- await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByLabel('원본 대본 파일').setInputFiles(file);await dialog.getByRole('button',{name:'규칙 확인'}).click();await dialog.getByLabel('기존 작품 프로필').selectOption('작품 A');await expect(dialog.getByLabel('굵은 글씨')).toHaveValue('lyric');
+ await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByLabel('원본 대본 파일').setInputFiles(file);await dialog.locator('.document-manual summary').first().click();await dialog.getByRole('button',{name:'규칙 확인'}).click();await dialog.getByLabel('기존 작품 프로필').selectOption('작품 A');await expect(dialog.getByLabel('굵은 글씨')).toHaveValue('lyric');
  await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
 });
 
@@ -51,11 +51,11 @@ test('review keeps raw text, permits correction, and exports only classification
  const file={name:'review.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(zipSync({'word/document.xml':strToU8(xml)}))};
  await page.goto('/');await page.getByRole('button',{name:'대본 가져오기'}).click();
  const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});await dialog.getByLabel('원본 대본 파일').setInputFiles(file);
- await dialog.getByRole('button',{name:'규칙 확인'}).click();await dialog.getByLabel('작품 이름').fill('작품 검수');await dialog.getByLabel('굵은 글씨').selectOption('lyric');await dialog.getByRole('button',{name:'규칙 저장'}).click();
- await dialog.getByRole('button',{name:'검수하기'}).click();await expect(dialog.getByRole('button',{name:'분류 확정'})).toBeDisabled();await expect(dialog.locator('.script-review-list article')).toHaveCount(1);
+ await dialog.locator('.document-manual summary').first().click();await dialog.getByRole('button',{name:'규칙 확인'}).click();await dialog.getByLabel('작품 이름').fill('작품 검수');await dialog.getByLabel('굵은 글씨').selectOption('lyric');await dialog.getByRole('button',{name:'규칙 저장'}).click();
+ await dialog.locator('.document-manual summary').first().click();await dialog.getByRole('button',{name:'검수하기',exact:true}).click();await expect(dialog.getByRole('button',{name:'분류 확정'})).toBeDisabled();await expect(dialog.locator('.script-review-list article')).toHaveCount(1);
  await dialog.getByLabel('b-2 분류').selectOption('dialogue');await expect(dialog.getByRole('status')).toContainText('2 / 2');await dialog.getByRole('button',{name:'전체',exact:true}).click();await expect(dialog.locator('.script-review-list article')).toHaveCount(2);
  await dialog.getByLabel('b-1 분류').selectOption('review');await expect(dialog.getByRole('button',{name:'분류 확정'})).toBeDisabled();await dialog.getByLabel('b-1 분류').selectOption('lyric');
- await dialog.getByRole('button',{name:'이전'}).click();await dialog.getByRole('button',{name:'검수하기'}).click();await expect(dialog.getByRole('button',{name:'분류 확정'})).toBeEnabled();await dialog.getByRole('button',{name:'분류 확정'}).click();
+ await dialog.getByRole('button',{name:'이전'}).click();await dialog.locator('.document-manual summary').first().click();await dialog.getByRole('button',{name:'검수하기',exact:true}).click();await expect(dialog.getByRole('button',{name:'분류 확정'})).toBeEnabled();await dialog.getByRole('button',{name:'분류 확정'}).click();
  await expect(dialog.getByRole('status')).toContainText('분류 확정');await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
 });
 
@@ -64,10 +64,33 @@ test('explicitly confirmed source captions export a rehearsal package without li
  const xml='<w:document xmlns:w="'+ns+'"><w:body><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>지수: 한 줄</w:t><w:br/><w:t>두 줄</w:t></w:r></w:p></w:body></w:document>';
  const file={name:'caption.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(zipSync({'word/document.xml':strToU8(xml)}))};
  await page.goto('/');await page.getByRole('button',{name:'대본 가져오기'}).click();const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});await dialog.getByLabel('원본 대본 파일').setInputFiles(file);
- await dialog.getByRole('button',{name:'규칙 확인'}).click();await dialog.getByLabel('작품 이름').fill('자막 테스트');await dialog.getByLabel('굵은 글씨').selectOption('lyric');await dialog.getByRole('button',{name:'규칙 저장'}).click();
- await dialog.getByRole('button',{name:'검수하기'}).click();await dialog.getByRole('button',{name:'분류 확정'}).click();await dialog.getByRole('button',{name:'자막 제작'}).click();
+ await dialog.locator('.document-manual summary').first().click();await dialog.getByRole('button',{name:'규칙 확인'}).click();await dialog.getByLabel('작품 이름').fill('자막 테스트');await dialog.getByLabel('굵은 글씨').selectOption('lyric');await dialog.getByRole('button',{name:'규칙 저장'}).click();
+ await dialog.locator('.document-manual summary').first().click();await dialog.getByRole('button',{name:'검수하기',exact:true}).click();await dialog.getByRole('button',{name:'분류 확정'}).click();await dialog.locator('.document-manual summary').first().click();await dialog.getByRole('button',{name:'자막 제작',exact:true}).click();
  await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toBeDisabled();await dialog.getByLabel('b-1 가창 방식').selectOption('solo');const actor=dialog.getByRole('combobox',{name:'배우',exact:true});await actor.focus();await expect(dialog.getByRole('listbox',{name:'배우 목록'}).getByRole('option',{name:'지수'})).toBeVisible();await dialog.getByRole('option',{name:'지수'}).click();await expect(actor).toHaveValue('지수');await dialog.getByRole('button',{name:'확인',exact:true}).click();
  await expect(dialog.locator('.preview-frame')).toHaveAttribute('data-kind','solo');await dialog.getByLabel('원문과 송출 순서, 가창 방식을 최종 확인했습니다.').check();
  const download=page.waitForEvent('download');await dialog.getByRole('button',{name:'공연 JSON 내보내기'}).click();expect((await download).suggestedFilename()).toBe('caption.cuedeck.json');
  await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
+});
+
+test('AI file exchange asks real source questions, corrects exception, compiles and exports only after review',async({page})=>{
+ const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ const xml='<w:document xmlns:w="'+ns+'"><w:body><w:p><w:r><w:t>지수: 첫 줄</w:t></w:r></w:p><w:p><w:r><w:t>대사</w:t></w:r></w:p><w:p><w:r><w:t>다른 가사</w:t></w:r></w:p></w:body></w:document>';
+ const file={name:'ai.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(zipSync({'word/document.xml':strToU8(xml)}))};
+ const json=(name,value)=>({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
+ await page.goto('/');await page.getByRole('button',{name:'대본 가져오기'}).click();const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});await dialog.getByLabel('원본 대본 파일').setInputFiles(file);
+ await dialog.getByRole('button',{name:'AI 대본 제작'}).click();
+ const reqDownload=page.waitForEvent('download');await dialog.getByRole('button',{name:'분석 요청 내보내기'}).click();const request=JSON.parse(await readFile(await (await reqDownload).path(),'utf8'));
+ const header=artifactType=>({artifactType,schemaVersion:1,masterRulesVersion:request.masterRulesVersion,sourceSha256:request.sourceSha256});
+ const q={...header('cue-deck-analysis-questions'),questions:[{id:'q',pattern:'화자 표기',prompt:'첫 문단의 유형은?',exampleRowIds:['b-1'],options:['lyric','dialogue','review']}]};
+ await dialog.getByLabel('AI 질문 가져오기',{exact:true}).setInputFiles(json('wrong.json',{...q,sourceSha256:'0'.repeat(64)}));await expect(dialog.getByRole('alert')).toContainText('불일치');
+ await dialog.getByLabel('AI 질문 가져오기',{exact:true}).setInputFiles(json('questions.json',q));await expect(dialog.getByText('지수: 첫 줄',{exact:true})).toBeVisible();
+ await expect(dialog.getByRole('button',{name:'답변 내보내기'})).toBeDisabled();await dialog.getByLabel('첫 문단의 유형은?').selectOption('lyric');
+ const answerDownload=page.waitForEvent('download');await dialog.getByRole('button',{name:'답변 내보내기'}).click();const answers=JSON.parse(await readFile(await (await answerDownload).path(),'utf8'));
+ const result={...header('cue-deck-analysis-result'),answers:answers.answers,assignments:[{id:'b-1',kind:'lyric',voiceMode:'solo',parts:[{start:0,end:4,role:'speaker',reason:'화자 표기'},{start:4,end:7,role:'caption',actor:'지수'}]},{id:'b-2',kind:'dialogue'},{id:'b-3',kind:'review',reason:'판단 필요'}]};
+ await dialog.getByLabel('AI 분석 결과 가져오기',{exact:true}).setInputFiles(json('result.json',result));await expect(dialog.getByRole('status')).toContainText('2개 확인 필요');
+ await dialog.getByRole('button',{name:'확인',exact:true}).click();await expect(dialog.getByRole('status')).toContainText('1개 확인 필요');
+ await dialog.getByRole('button',{name:'수정',exact:true}).click();await dialog.getByLabel('수정할 유형').selectOption('lyric');await dialog.getByRole('combobox',{name:'배우 1',exact:true}).fill('지수');await dialog.getByRole('button',{name:'수정 적용'}).click();
+ await expect(dialog.getByRole('status').first()).toContainText('2개 송출 큐');await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toBeDisabled();
+ await dialog.getByRole('button',{name:'다음 검수 항목'}).click();await expect(dialog.locator('.preview-frame')).toHaveAttribute('data-kind','black');
+ await dialog.getByLabel('전체 대본과 송출 순서를 확인했습니다.').check();const out=page.waitForEvent('download');await dialog.getByRole('button',{name:'공연 JSON 내보내기'}).click();const deck=JSON.parse(await readFile(await (await out).path(),'utf8'));expect(deck.frames.map(f=>f.columns[0].lines)).toEqual([['첫 줄'],['다른 가사']]);expect(deck.reviewStatus).toBe('draft-rehearsal');await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
 });
