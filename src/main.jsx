@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client';
 import ScriptSettingsPopover from './ScriptSettingsPopover.jsx';
 import {demo} from './demo.mjs';
 import {openingPlayback,playback,viewFor} from './model.mjs';
-import {MIN_READER_FONT,MAX_READER_FONT,defaultPrefs,cleanPrefs,fitLayout,buildNavigation,searchBlocks,cueTarget,stepMatch,pastUnit,followScrollOffset} from './operator-navigation.mjs';
+import {defaultPrefs,cleanPrefs,fitLayout,buildNavigation,searchBlocks,cueTarget,stepMatch,pastUnit,followScrollOffset} from './operator-navigation.mjs';
 import {loadBrowserLibrary,importBrowserDeck,activateBrowserDeck,compareBrowserDeck,editBrowserCue,deleteBrowserDeck} from './browser-library.mjs';
 import RevisionReview from './RevisionReview.jsx';
 import OperatorCaption from './OperatorCaption.jsx';
@@ -29,15 +29,15 @@ import {shortcutLetter,blockedShortcutTarget,emergencyBlackShortcut} from './sho
 import {useRehearsal} from './useRehearsal.js';
 import RehearsalNotes from './RehearsalNotes.jsx';
 import QuickErrorMemo from './QuickErrorMemo.jsx';
-import {MIN_SCALE,MAX_SCALE,SCALE_STEP,DEFAULT_SCALE,readScale,advanceStyleSequence} from './caption-scale.mjs';
+import {DEFAULT_SCALE,readScale,advanceStyleSequence} from './caption-scale.mjs';
 import {presentCaption} from './caption-presentation.mjs';
 import {useCaptionFit} from './useCaptionFit.js';
 import CaptionScaleDialog from './CaptionScaleDialog.jsx';
-import {CAPTION_FONTS,DEFAULT_FONT,readFont,fontFor,captionFamily} from './caption-fonts.mjs';
+import {DEFAULT_FONT,readFont,captionFamily} from './caption-fonts.mjs';
 import {ensureCaptionFont,ensureStyledFont} from './local-fonts.js';
 import {checkShowResources} from './show-preflight.mjs';
 import {restoreImageNames} from './local-image-assets.js';
-import {readSettings,effectiveStyle,editSettings,validStyle} from './caption-style.mjs';
+import {readSettings,editSettings,validStyle} from './caption-style.mjs';
 import {monitorStyleFor} from './monitor-style.mjs';
 import {saveBrowserStyle} from './browser-library.mjs';
 import CaptionStyleDialog from './CaptionStyleDialog.jsx';
@@ -94,6 +94,11 @@ function loadBrowserScale(){try{return readScale(Number(localStorage.getItem('cu
 function loadBrowserFont(){try{return readFont(localStorage.getItem('cue-deck.caption-font.v1'))}catch{return DEFAULT_FONT}}
 const demoSnapshot={revision:0,captionScale:loadBrowserScale(),captionFont:loadBrowserFont(),deck:demo,state:openingPlayback(),active:'demo',versions:[{id:'demo',title:demo.title,revision:demo.revision,count:demo.frames.length}],output:{open:false,ready:false,displayId:null,ack:-1}};
 function loadPrefs(){try{return cleanPrefs(JSON.parse(localStorage.getItem('cue-deck.operator.v1')||'{}'))}catch{return {...defaultPrefs}}}
+function ErrorMark({count,past=false}){
+ if(!count)return null;
+ const label='리허설 오류 기록 '+count+'회';
+ return <span className={'error-mark'+(past?' past-mark':'')} role="img" aria-label={label} title={label}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 21V4m0 1c5-4 9 4 14 0v11c-5 4-9-4-14 0"/></svg><span>{count}</span></span>;
+}
 function OperatorNotice({kind,children}){
  return <div className="operator-notice" data-kind={kind} role={kind==='error'?'alert':'status'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/>{kind==='success'?<path d="m8 12 3 3 5-6"/>:kind==='error'?<path d="m9 9 6 6m0-6-6 6"/>:<path d="M12 7v5m0 4h.01"/>}</svg><span>{children}</span></div>;
 }
@@ -162,7 +167,7 @@ function Operator(){
  const showShortcutNotice=message=>{setShortcutNotice(message);clearTimeout(shortcutTimer.current);shortcutTimer.current=setTimeout(()=>setShortcutNotice(''),2400)};
  useEffect(()=>()=>clearTimeout(shortcutTimer.current),[]);
  const notesByKey=useMemo(()=>{const m=new Map();for(const n of rehearsal.log.notes)if(n.sessionId===rehearsal.sessionId&&n.active===snap.active)m.set(n.key,n.events.length);return m},[rehearsal.log,rehearsal.sessionId,snap.active]);
- const markBadge=key=>notesByKey.has(key)?<span className="error-mark" role="img" aria-label={'리허설 오류 기록 '+notesByKey.get(key)+'회'} title={'리허설 오류 기록 '+notesByKey.get(key)+'회'}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 21V4m0 1c5-4 9 4 14 0v11c-5 4-9-4-14 0"/></svg><span>{notesByKey.get(key)}</span></span>:null;
+ const markBadge=key=><ErrorMark count={notesByKey.get(key)??0}/>;
  const sceneId=navigation.blockById.get(holdStep?.blockId??readerBlockId(frames[state.index],deck))?.sceneId;
  const scene=navigation.byScene.get(sceneId)?.scene;
  const matches=useMemo(()=>searchBlocks(displayDeck.blocks.map(b=>{const title=editedHeading(deck,b);return title?{...b,text:b.text+' '+title}:b}),query,displayDeck.frames),[deck,displayDeck,query]);
@@ -378,7 +383,7 @@ function Operator(){
  const readingTarget=!grouped&&['dialogue','nar'].includes(block.kind)?directReadingTarget(reading,block.id):null;
  const clickable=!!readingTarget||(grouped?unit.index!=null:(frameByBlock.get(block.id)||[]).length===1);
  const wrap=content=><div key={unit.key} className={'reader-unit'+(compact?' past-unit':'')}>
- {compact&&<button className="past-summary" aria-expanded={expanded} aria-label={'이전 대본 '+(unitCue==null?unit.blocks[0].id:'큐 '+num(unitCue))} onClick={()=>togglePast(unit.key)} title={summary}><span className="past-id">{unitCue==null?(blockKinds[unit.blocks[0].kind]||'이전'):num(unitCue)}</span><span className="past-text">{summary}</span>{noteCount>0&&<span className="past-mark">⚑ {noteCount}</span>}<span aria-hidden="true">{expanded?'▴':'▾'}</span></button>}
+ {compact&&<button className="past-summary" aria-expanded={expanded} aria-label={'이전 대본 '+(unitCue==null?unit.blocks[0].id:'큐 '+num(unitCue))} onClick={()=>togglePast(unit.key)} title={summary}><span className="past-id">{unitCue==null?(blockKinds[unit.blocks[0].kind]||'이전'):num(unitCue)}</span><span className="past-text">{summary}</span><ErrorMark count={noteCount} past/><span aria-hidden="true">{expanded?'▴':'▾'}</span></button>}
  <div className={'reader-unit-content'+(clickable?' cue-clickable':'')} hidden={isCollapsed} data-direct-cue={clickable?unitCue:undefined} title={readingTarget?.kind==='hold'?'클릭하면 해당 대사로 이동하고 BLACK을 송출합니다':clickable?'클릭하면 이 큐를 즉시 송출합니다':undefined} onClick={e=>{if(!clickable||disabled||e.target.closest('button,input,select,textarea,a')||window.getSelection()?.toString())return;if(readingTarget)sendReadingCard(readingTarget);else sendCard(unitCue)}}>{content}</div></div>;
  const i=unit.index;
  const groupStatus=i===liveIndex?'LIVE':i===next?'NEXT':null;
@@ -411,7 +416,7 @@ const readingNow=holdStep?.blockId===b.id;const readingNext=nextRead?.kind==='ho
   const blackCollapsed=blackCompact&&!blackExpanded;
   const blackNoteCount=notesByKey.get('cue:'+f.id)||0;
   return <div key={blackKey} className={'reader-unit'+(blackCompact?' past-unit':'')}>
-   {blackCompact&&<button className="past-summary" aria-expanded={blackExpanded} aria-label={'이전 대본 큐 '+num(k)+' BLACK'} onClick={()=>togglePast(blackKey)} title={'BLACK · '+f.trigger}><span className="past-id">{num(k)}</span><span className="past-text">{'BLACK · '+f.trigger}</span>{blackNoteCount>0&&<span className="past-mark">⚑ {blackNoteCount}</span>}<span aria-hidden="true">{blackExpanded?'▴':'▾'}</span></button>}
+   {blackCompact&&<button className="past-summary" aria-expanded={blackExpanded} aria-label={'이전 대본 큐 '+num(k)+' BLACK'} onClick={()=>togglePast(blackKey)} title={'BLACK · '+f.trigger}><span className="past-id">{num(k)}</span><span className="past-text">{'BLACK · '+f.trigger}</span><ErrorMark count={blackNoteCount} past/><span aria-hidden="true">{blackExpanded?'▴':'▾'}</span></button>}
    <div className="reader-unit-content cue-clickable" hidden={blackCollapsed} data-direct-cue={k} title="클릭하면 이 BLACK 큐를 즉시 송출합니다" onClick={e=>{if(disabled||e.target.closest('button,input,select,textarea,a')||window.getSelection()?.toString())return;sendCard(k)}}>
     <article id={'black-cue-'+f.id} data-motion-cue={k} className={'block inserted-cue cue-group-extra black-cue-card'+(k===liveIndex?' live':'')+(k===next?' next':'')} aria-label={'CUE '+num(k)+' BLACK'} title={f.trigger}>
      <div className="block-meta"><span className="block-kind cue-black" aria-hidden="true">■</span>{f.operatorCue?.category&&f.operatorCue.category!=='black'&&<span className="muted">{categoryLabels[f.operatorCue.category]}</span>}{markBadge('cue:'+f.id)}{editButton(k)}<button className={'cue-tag cue-black'+(k===next?' armed':'')+(k===liveIndex?' on-air':'')} aria-label={'큐 '+num(k)+' 직접 송출'} disabled={disabled} onClick={()=>sendCard(k)}><span className="cue-number">{num(k)}</span><CueLabel kind="black" status={status}/></button></div>

@@ -51,6 +51,6 @@ export default function CaptionStyleDialog({guard,operatorOnly=false,deck,settin
  <label>장문 정책 <select aria-label="장문 정책" value={style.policy} onChange={e=>change('policy',e.target.value)}><option value="prefer-two">2줄 우선</option><option value="readable">가독성 우선</option></select></label>
 </>}
  {liveError&&<p role="alert">{liveError}</p>}{fontError&&<p role="alert">{fontError}</p>}{error&&<p role="alert">{error}</p>}
- <div className="review-actions"><button disabled={busy} onClick={onClose}>취소</button><button className="primary" disabled={blocked||!dirty} onClick={apply}>{reviewMode?'큐 스타일 저장':live?'라이브 스타일 저장':operatorOnly?'운영자 설정 저장':'스타일 적용'}</button></div>
+ <div className="review-actions"><button className="editor-secondary-action" disabled={busy} onClick={onClose}>취소</button><button className="primary" disabled={blocked||!dirty} onClick={apply}>{reviewMode?'큐 스타일 저장':live?'라이브 스타일 저장':operatorOnly?'운영자 설정 저장':'스타일 적용'}</button></div>
  </div>
 }

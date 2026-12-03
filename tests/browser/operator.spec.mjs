@@ -949,3 +949,15 @@ test('cue preview stays compact until caption, actor or category changes and res
  await dlg.getByRole('group',{name:'카테고리'}).getByRole('button',{name:'자막',exact:true}).click();await expect(frames).toHaveCount(1);await expect(page.locator('.live-label')).toHaveText(progress);
  await dlg.getByRole('button',{name:'취소',exact:true}).click();await expect(dlg).toHaveCount(0);
 });
+
+test('operator editor secondary actions are consistent at laptop sizes and past marks reuse the flag',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ const assertSecondary=async button=>{await expect(button).toHaveClass(/editor-secondary-action/);await expect(button).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(button).toHaveCSS('border-top-color','rgba(0, 0, 0, 0)')};
+ await page.keyboard.press('ArrowRight');await page.keyboard.press('e');const memo=page.getByRole('dialog',{name:'오류 메모'});await assertSecondary(memo.getByRole('button',{name:/건너뛰기/}));await page.keyboard.press('Escape');await page.keyboard.press('ArrowRight');
+ const past=page.getByRole('button',{name:'이전 대본 큐 001'});await expect(past.locator('.error-mark.past-mark')).toHaveText('1');await expect(past.locator('.past-mark svg')).toHaveCount(1);await expect(past.locator('.past-mark')).toHaveAttribute('aria-label','리허설 오류 기록 1회');
+ await page.locator('#block-b4').getByRole('button',{name:'큐 003 수정'}).click();const editor=page.getByRole('dialog',{name:'자막 편집'});
+ for(const size of [{width:1280,height:720},{width:1440,height:900}]){
+  await page.setViewportSize(size);const cancel=editor.getByRole('button',{name:'취소',exact:true}),save=editor.getByRole('button',{name:'저장',exact:true});await assertSecondary(cancel);await save.scrollIntoViewIfNeeded();await expect(save).toBeInViewport();const box=await editor.locator('.modal').boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(size.width);expect(box.y+box.height).toBeLessThanOrEqual(size.height);
+ }
+ await editor.getByRole('button',{name:'취소',exact:true}).click();await page.getByRole('button',{name:/^관객 자막 스타일 \d+%$/}).click();const style=page.getByRole('dialog',{name:'자막 스타일 설정'});await assertSecondary(style.getByRole('button',{name:'취소',exact:true}));await style.getByRole('button',{name:'취소',exact:true}).click();await expect(page.locator('.live-label')).toContainText('001 / 9');
+});

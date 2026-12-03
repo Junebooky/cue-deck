@@ -35,5 +35,5 @@ export default function PositionCueEditor({guard,draft,deck,settings,busy,error,
  {category==='image'&&<ImageCueFields image={image} onChange={setImage} disabled={busy||checking} onBusy={setUploading}/>}
  {['subtitle','image','place'].includes(category)&&<OperatorCaption view={view} exact scale={settings.style.scale} font={settings.style.font} ratios={ratios} typography={effectiveStyle(settings,view)}/>}
  {(local||error)&&<p role="alert" className="import-error">{local||error}</p>}
- <div className="review-actions"><button disabled={disabled} onClick={onClose}>취소</button><button className="primary" disabled={disabled} onClick={save}>{checking?'이미지 확인 중':plan.split?'분리 후 추가':'추가'}</button></div></div>;
+ <div className="review-actions"><button className="editor-secondary-action" disabled={disabled} onClick={onClose}>취소</button><button className="primary" disabled={disabled} onClick={save}>{checking?'이미지 확인 중':plan.split?'분리 후 추가':'추가'}</button></div></div>;
 }
