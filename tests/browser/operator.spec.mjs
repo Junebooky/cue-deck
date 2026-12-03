@@ -42,7 +42,7 @@ test('invalid JSON import leaves active revision intact',async({page})=>{
  await expect(page.locator('.import-error')).toContainText('잘못된 공연 데이터 형식');await expect(page.locator('.version')).toHaveCount(1);
 });
 test('cue kind remains visible when next or live, and program lamp animates only in operator view',async({page})=>{
- await page.goto('/');await expect(page.locator('.program-lamp')).toHaveCSS('animation-name','program-pulse');await expect(page.getByRole('button',{name:'큐 001 직접 송출'})).toContainText('PLACE');await expect(page.getByRole('button',{name:'큐 001 직접 송출'})).toContainText('NEXT');
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await expect(page.getByRole('button',{name:'다음 대본 단계',exact:true})).toBeEnabled();await expect(page.locator('.program-lamp')).toHaveCSS('animation-name','program-pulse');await expect(page.getByRole('button',{name:'큐 001 직접 송출'})).toContainText('PLACE');await expect(page.getByRole('button',{name:'큐 001 직접 송출'})).toContainText('NEXT');
  await go(page).click();await expect(page.getByRole('button',{name:'큐 002 직접 송출'})).toContainText('BLACK');await expect(page.getByRole('button',{name:'큐 002 직접 송출'})).toContainText('NEXT');await expect(page.locator('.block.dialogue .block-kind').first()).toHaveText('드라마');
  await page.goto('/?mode=audience');await expect(page.locator('.program-lamp')).toHaveCount(0);
 });
@@ -500,6 +500,12 @@ test('right arrow button forecasts the actual next arrow even when canonical pre
  await expect(hint).toHaveAttribute('data-kind','place');
  await page.locator('#block-b4 .block-text').click();await expect(program).toHaveAttribute('data-kind','solo');
  await expect(preview).toHaveAttribute('data-kind','overlap');await expect(hint).toContainText('BLACK · 드라마');
+ const nextButton=page.getByRole('button',{name:'다음 대본 단계',exact:true});
+ for(const viewport of [{width:1280,height:720},{width:1440,height:900}]){
+  await page.setViewportSize(viewport);await expect(nextButton).toHaveCSS('flex-direction','row');await expect(hint.locator('strong')).toHaveCSS('font-size','13px');
+  const icon=await nextButton.locator('svg').boundingBox(),label=await hint.boundingBox(),button=await nextButton.boundingBox();
+  expect(icon.x+icon.width).toBeLessThan(label.x);expect(Math.abs(icon.y+icon.height/2-label.y-label.height/2)).toBeLessThanOrEqual(2);expect(label.x+label.width).toBeLessThanOrEqual(button.x+button.width);await expect(page.locator('.transport button')).toHaveCount(4);
+ }
  await page.keyboard.press('ArrowRight');await expect(program).toHaveAttribute('data-kind','black');await expect(hint).toContainText('BLACK · NAR');
  await page.keyboard.press('ArrowRight');await expect(hint).toHaveAttribute('data-kind','lyric');await expect(program).toHaveAttribute('data-kind','black');
  await page.keyboard.press('ArrowRight');await expect(program).toHaveAttribute('data-kind','overlap');await expect(hint).toContainText('BLACK · 드라마');await expect(preview).toHaveAttribute('data-kind','black');
@@ -686,12 +692,16 @@ test('uploaded PNG remains available after reload and direct PROGRAM playback',a
 test('operator and audience typography are independent before a show and after reload',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.locator('#block-b4 .block-text').click();
  const program=page.locator('.program-frame'),preview=page.locator('.monitors .preview-frame');
- await expect(page.getByRole('button',{name:'운영자',exact:true})).toHaveAttribute('aria-pressed','true');
+ const monitorSettings=page.getByRole('button',{name:'모니터 설정',exact:true});
+ await expect(page.locator('.monitors .monitor-reading-tools')).toHaveCount(0);await expect(monitorSettings).toHaveAttribute('aria-expanded','false');await monitorSettings.click();
+ const settings=page.getByRole('dialog',{name:'모니터 설정'});await expect(settings).toBeVisible();await expect(page.getByRole('button',{name:'대본 설정',exact:true})).toHaveAttribute('aria-expanded','false');
+ await expect(settings.getByRole('button',{name:'운영자',exact:true})).toHaveAttribute('aria-pressed','true');
  await page.getByRole('button',{name:'운영자 자막 크게'}).click();await expect(program).toHaveAttribute('data-scale','105');await expect(preview).toHaveAttribute('data-scale','105');
+ await page.keyboard.press('Escape');await expect(settings).toHaveCount(0);await expect(monitorSettings).toHaveAttribute('aria-expanded','false');
  await page.getByRole('button',{name:'관객 자막 스타일 100%'}).click();await page.getByRole('slider',{name:'관객 자막 크기'}).fill('30');await page.getByRole('slider',{name:'수직 위치'}).fill('-20');await page.getByRole('button',{name:'스타일 적용'}).click();
  await expect(program).toHaveAttribute('data-scale','105');await expect(preview).toHaveAttribute('data-scale','105');await expect(program.locator('.caption-grid')).toHaveAttribute('data-y-offset','0');
- await page.getByRole('button',{name:'관객',exact:true}).click();await expect(page.getByRole('button',{name:'운영자 자막 크게'})).toHaveCount(0);await expect(program).toHaveAttribute('data-scale','30');await page.getByRole('button',{name:'운영자',exact:true}).click();await expect(program).toHaveAttribute('data-scale','105');
- await page.getByRole('button',{name:'운영자 자막 스타일',exact:true}).click();await page.getByRole('slider',{name:'운영자 자막 크기'}).fill('115');await page.getByRole('button',{name:'운영자 설정 저장'}).click();await expect(program).toHaveAttribute('data-scale','115');
+ await monitorSettings.click();await page.getByRole('button',{name:'관객',exact:true}).click();await expect(page.getByRole('button',{name:'운영자 자막 크게'})).toHaveCount(0);await expect(program).toHaveAttribute('data-scale','30');await page.getByRole('button',{name:'운영자',exact:true}).click();await expect(program).toHaveAttribute('data-scale','105');
+ await page.getByRole('button',{name:'운영자 자막 스타일',exact:true}).click();await expect(settings).toHaveCount(0);await page.getByRole('slider',{name:'운영자 자막 크기'}).fill('115');await page.getByRole('button',{name:'운영자 설정 저장'}).click();await expect(program).toHaveAttribute('data-scale','115');
  await page.reload();await expect(page.getByRole('button',{name:'관객 자막 스타일 30%'})).toBeVisible();await page.locator('#block-b4 .block-text').click();await expect(program).toHaveAttribute('data-scale','115');
 });
 
@@ -779,7 +789,7 @@ test('script settings contain only reader and spotlight controls; notes remain d
 test('anchored reader settings resize real cards without modal or changing playback',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  await page.locator('#block-b4 .block-text').click();
- const progress=page.locator('.live-label'),before=await progress.innerText();
+ const progress=page.locator('.live-label'),before=await progress.textContent();
  const trigger=page.getByRole('button',{name:'대본 설정',exact:true}),card=page.locator('#block-b4'),height=await card.evaluate(el=>el.getBoundingClientRect().height);
  await trigger.click();const pop=page.getByRole('dialog',{name:'운영 설정'});
  await expect(pop).toBeVisible();await expect(pop).toHaveAttribute('aria-modal','false');await expect(page.locator('.overlay')).toHaveCount(0);await expect(trigger).toHaveAttribute('aria-expanded','true');
@@ -816,3 +826,29 @@ test('notes status tabs show counts, preserve advanced filters and source memo',
 
 test('quick memo presets append text, keep focus and do not advance playback',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.keyboard.press('ArrowRight');await page.keyboard.press('e');const memo=page.getByRole('textbox',{name:'오류 메모'}),group=page.getByRole('group',{name:'빠른 오류 메모'});await group.getByRole('button',{name:'가사 누락',exact:true}).click();await group.getByRole('button',{name:'송출 지연',exact:true}).click();await expect(memo).toHaveValue('가사 누락 / 송출 지연');await expect(memo).toBeFocused();await expect(page.locator('.live-label')).toContainText('001 / 9');await memo.press('Enter');await expect(page.getByRole('dialog',{name:'오류 메모'})).toHaveCount(0)});
 test('error note cue edit returns to selected filter and record',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.locator('#block-b4 .block-text').click();await page.keyboard.press('e');const memo=page.getByRole('textbox',{name:'오류 메모'});await memo.fill('검수 위치 유지');await memo.press('Enter');await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();await page.getByRole('group',{name:'오류 기록 상태'}).getByRole('button',{name:'미해결 1',exact:true}).click();await page.getByRole('button',{name:'상세 필터',exact:true}).click();await page.locator('.note-item').getByRole('button',{name:'큐 수정',exact:true}).click();await expect(page.getByRole('dialog',{name:'자막 편집'})).toBeVisible();await page.getByRole('dialog',{name:'자막 편집'}).getByRole('button',{name:'취소',exact:true}).click();await expect(page.getByRole('group',{name:'오류 기록 상태'}).getByRole('button',{name:'미해결 1',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('button',{name:'상세 필터',exact:true})).toHaveAttribute('aria-expanded','true');await expect(page.locator('.note-item.note-returned')).toContainText('CUE 003')});
+
+test('monitor settings close on outside click and Escape without sending a cue',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ const trigger=page.getByRole('button',{name:'모니터 설정',exact:true}),popover=page.getByRole('dialog',{name:'모니터 설정'}),program=page.locator('.program-frame');
+ await expect(program).toHaveAttribute('data-kind','opening');await trigger.click();await expect(popover).toBeVisible();await page.keyboard.press('ArrowRight');await expect(program).toHaveAttribute('data-kind','opening');
+ await page.locator('.brand').click();await expect(popover).toHaveCount(0);await trigger.click();await page.keyboard.press('Escape');await expect(popover).toHaveCount(0);await expect(program).toHaveAttribute('data-kind','opening');
+ await page.keyboard.press('ArrowRight');await expect(program).not.toHaveAttribute('data-kind','opening');
+});
+
+test('performance reader removes duplicate group metadata but retains cue status, source and general-mode verification',async({page})=>{
+ const {demo}=await import('../../src/demo.mjs');const d=structuredClone(demo);d.blocks.splice(4,0,{...d.blocks[3],id:'second-line',text:'우리의 길을 찾아가'});d.blocks[3].text='새로운 하루를 열어';d.frames[2].sourceBlockIds=['b4','second-line'];
+ await page.setViewportSize({width:1440,height:900});
+ await page.addInitScript(deck=>{
+  let s={revision:1,deck,state:{index:2,blackout:false,sequence:1},active:'demo',versions:[{id:'demo',title:deck.title,revision:deck.revision,count:deck.frames.length}],output:{open:false,ready:false}};
+  window.playbackCalls=0;
+  window.deckAPI={state:async()=>s,onState:()=>()=>{},displays:async()=>[{id:1,operator:false,label:'External',width:1920,height:1080,x:1920,y:0}],start:async()=>{s={...s,revision:s.revision+1,output:{open:true,ready:true}};return s},command:async()=>{window.playbackCalls++;return s}};
+ },d);
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ const group=page.locator('.cue-group.live'),tag=group.getByRole('button',{name:'큐 003 직접 송출'});
+ await expect(group.locator('.cue-group-count')).toBeVisible();await expect(group.locator('.cue-group-header>.cue-group-title')).toBeVisible();
+ await page.getByRole('button',{name:'▶ 공연 시작'}).click();await page.getByRole('button',{name:'공연 시작 · 오프닝'}).click();
+ await expect(page.locator('.console')).toHaveClass(/performance-focus/);await expect(group.locator('.cue-group-count')).toBeHidden();await expect(group.locator('.cue-group-header>.cue-group-title')).toBeHidden();await expect(tag).toBeVisible();await expect(tag.locator('.cue-number')).toHaveText('003');await expect(tag.locator('.cue-state')).toHaveText('LIVE');await expect(tag.locator('.cue-kind-text')).toBeHidden();
+ await expect(group.locator('.group-member.lyric .block-kind').first()).toBeHidden();await expect(group.locator('.actor-label').first()).toBeVisible();await expect(group.locator('.block-text')).toHaveText(['새로운 하루를 열어','우리의 길을 찾아가']);await expect(page.locator('.program-frame .caption-cell')).toHaveText(['새로운 하루를 열어','우리의 길을 찾아가']);
+ await expect(page.locator('#block-b5 .cue-tag .cue-kind-text')).toHaveText('DUET');await expect(page.locator('#block-b5 .cue-tag .cue-kind-text')).toBeVisible();
+ await page.getByRole('button',{name:'일반 모드',exact:true}).click();await expect(group.locator('.cue-group-count')).toBeVisible();await expect(group.locator('.cue-group-header>.cue-group-title')).toBeVisible();await expect(tag.locator('.cue-kind-text')).toBeVisible();expect(await page.evaluate(()=>window.playbackCalls)).toBe(0);
+});

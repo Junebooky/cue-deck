@@ -351,11 +351,11 @@
 .notes-empty{padding:12px;color:#aeb8c7;text-align:center}
 
 /* Operator-only compact transport forecast and rehearsal editing refinements. */
-.console .transport .reader-next-action{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:48px;padding:4px 8px}
+.console .transport .reader-next-action{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:4px 8px}
 .console .transport .reader-next-action>svg{width:21px;height:21px;flex-shrink:0}
-.console .transport .arrow-output-hint{display:block;min-height:0;max-width:100%;padding:0;border:0;background:transparent;color:#e6efff;box-shadow:none;font-size:11px;line-height:14px;text-align:center}
-.console .transport .arrow-output-hint strong{display:block;font-size:11px;font-weight:650;line-height:14px;white-space:normal;overflow-wrap:anywhere;margin:0}
-.console .transport .arrow-output-hint[data-kind="black"] strong{color:#ffe0a2;font-size:11px}
+.console .transport .arrow-output-hint{display:block;flex:0 1 auto;min-width:0;min-height:0;max-width:100%;padding:0;border:0;background:transparent;color:#e6efff;box-shadow:none;font-size:13px;line-height:16px;text-align:left}
+.console .transport .arrow-output-hint strong{display:block;font-size:13px;font-weight:650;line-height:16px;white-space:normal;overflow-wrap:anywhere;margin:0}
+.console .transport .arrow-output-hint[data-kind="black"] strong{color:#ffe0a2}
 .console .transport .arrow-output-hint[data-kind="place"]{color:#c6f1d5}
 .console .transport .arrow-output-hint[data-kind="end"]{color:#c6cedc}
 .quick-memo-reasons{display:flex;flex-wrap:wrap;gap:5px}
@@ -370,3 +370,15 @@
 .cue-text-diff-row>div>div{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.6}
 .cue-diff-before del{color:#f1b0b9;background:#623840}
 .cue-diff-after ins{color:#bee7c9;background:#31543d;text-decoration:none}
+
+/* Compact monitor settings: reuse the anchored operator popover, not a new toolbar row. */
+.console .monitors .monitor-settings-trigger{width:26px;min-width:26px;height:24px;margin-left:4px;vertical-align:middle;padding:3px}.console #monitor-settings-popover .monitor-reading-tools{gap:10px;align-items:center}.console #monitor-settings-popover .monitor-mode-toggle,.console #monitor-settings-popover .monitor-reading-size{background:#191b20}.console #monitor-settings-popover .monitor-reading-tools button{min-height:28px}
+
+/* Performance reader: keep the numbered send action as the sole LIVE/NEXT label.
+   Preserve original metadata in general mode for source and cue verification. */
+.console.performance-focus .script .cue-group-header>.cue-group-title,
+.console.performance-focus .script .cue-group-header>.cue-group-count,
+.console.performance-focus .script .cue-group-extra>.cue-group-title,
+.console.performance-focus .script .cue-group .group-member.lyric .block-kind,
+.console.performance-focus .script .cue-tag.cue-solo .cue-kind-text{display:none}
+.console.performance-focus .script .cue-group-header{padding-block:2px 4px}
