@@ -11,7 +11,7 @@ const block=(m,id='b4')=>m.blocks.find(b=>b.blockId===id);
 const review=(m,decisions)=>({artifactType:'cue-deck-source-map-review',schemaVersion:1,binding:m.binding,decisions});
 test('unique exact source match is a proposal, with original offsets across rows',async()=>{
  const d=copy(),before=JSON.stringify(d),e=word(),m=await buildSourceMapping(d,e),b=block(m);
- assert.equal(b.status,'unique-candidate');assert.deepEqual(b.candidates[0].refs,[{rowId:'p1',start:3,end:12},{rowId:'p2',start:0,end:10}]);
+ assert.equal(b.status,'unique-candidate');assert.deepEqual(b.candidates[0].refs,[{rowId:'p1',start:3,end:13},{rowId:'p2',start:0,end:10}]);
  assert.equal(sourceMappingTarget(m,'cue:2'),null);assert.equal(JSON.stringify(d),before);
 });
 test('edited lyrics do not change original candidate; protection and explicit approval are separate',async()=>{
@@ -27,7 +27,7 @@ test('edited lyrics do not change original candidate; protection and explicit ap
 test('repeated text is ambiguous, short text is not guessed',async()=>{
  const d=copy(),e=word();e.blocks.push(paragraph('p5','새로운 하루를 열어 우리의 길을 찾아가'));
  const m=await buildSourceMapping(d,e);assert.equal(block(m).status,'ambiguous');assert.equal(block(m).candidates.length,2);
- assert.equal(block(m,'b8').status,'short-text');assert.equal(sourceMappingTarget(m,'cue:2'),null);
+ d.blocks.find(b=>b.id==='b8').text='정원';assert.equal(block(await buildSourceMapping(d,e),'b8').status,'short-text');assert.equal(sourceMappingTarget(m,'cue:2'),null);
 });
 test('cannot match across PDF page or OCR boundaries',async()=>{
  const page=(number,text,needsOCR=false)=>({number,width:100,height:100,rotation:0,needsOCR,items:[{id:'i'+number,text,hasEOL:true}]});

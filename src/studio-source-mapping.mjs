@@ -103,7 +103,7 @@ export async function buildSourceMapping(deck,evidence,review=null){
   const ids=f?.sourceBlockIds??[step.blockId],mapped=ids.map(id=>byMapping.get(id));
   // The anchor of a legacy lyric frame is not proof of its complete coverage.
   const coverage=f?.operatorInserted?'inserted-anchor':f&&!f.sourceBlockIds&&['solo','overlap'].includes(f.kind)?'legacy-anchor':'explicit';
-  const status=mapped.every(m=>m.status==='confirmed')?(coverage==='legacy-anchor'?'anchor-confirmed':'confirmed'):mapped.some(m=>m.status==='confirmed')?'partial':mapped.every(m=>m.status==='unlinked')?'unlinked':'review';
+  const status=mapped.every(m=>m.status==='confirmed')?(coverage!=='explicit'?'anchor-confirmed':'confirmed'):mapped.some(m=>m.status==='confirmed')?'partial':mapped.every(m=>m.status==='unlinked')?'unlinked':'review';
   return {key:step.key,kind:step.kind,frameId:f?.id??null,position:f?step.index+1:null,blockIds:ids,coverage,status,operatorProtected:f?editById.get(f.id).protected:false};
  });
  const counts={};for(const b of blocks)counts[b.status]=(counts[b.status]??0)+1;
