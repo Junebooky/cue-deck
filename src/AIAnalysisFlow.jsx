@@ -33,12 +33,12 @@ export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,o
  const [title,setTitle]=useState(initial?.title??name.slice(0,100)),[questionFile,setQuestionFile]=useState(initial?.questionFile??null),[answers,setAnswers]=useState(initial?.answers??{}),[confirmed,setConfirmed]=useState(initial?.confirmed??null),[response,setResponse]=useState(initial?.response??null),[decisions,setDecisions]=useState(initial?.decisions??[]),[stage,setStage]=useState(initial?.stage??'questions'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[mode,setMode]=useState(''),[editing,setEditing]=useState(null),[cursor,setCursor]=useState(initial?.cursor??0),[final,setFinal]=useState(false);
  const [profiles,setProfiles]=useState([]),[profilesReady,setProfilesReady]=useState(false),[profileName,setProfileName]=useState(initial?.profileName??''),[profileError,setProfileError]=useState('');
  useEffect(()=>{let active=true;loadAIProfiles().then(p=>{if(active)setProfiles(p)}).catch(e=>{if(active)setProfileError(e.message)}).finally(()=>{if(active)setProfilesReady(true)});return()=>{active=false}},[]);
- const selectedProfile=profiles.find(p=>p.name===profileName),hints=useMemo(()=>profileHints(request,selectedProfile),[request,selectedProfile]);
+ const workNames=[...new Set(profiles.map(p=>p.name))].sort((a,b)=>a.localeCompare(b,'ko')),selectedProfile=profiles.find(p=>p.name===profileName&&p.sourceType===request.sourceType),hints=useMemo(()=>profileHints(request,selectedProfile),[request,selectedProfile]);
  // Store only committed workflow state, not transient menus or final approval.
  const snapshot=useMemo(()=>({schemaVersion:1,evidence,session:{title,profileName,questionFile,answers,confirmed,response,decisions,stage,cursor}}),[evidence,title,profileName,questionFile,answers,confirmed,response,decisions,stage,cursor]);
  useLayoutEffect(()=>{onSnapshot?.(snapshot)},[snapshot,onSnapshot]);
  const token=useRef(0);useEffect(()=>()=>{token.current++},[]);
- const questions=questionFile?.questions??[],suggestions=suggestAnswers(request,questions,selectedProfile),reused=questions.filter(q=>suggestions[q.id]&&suggestions[q.id]===answers[q.id]),fresh=questions.filter(q=>!reused.includes(q)),rowMap=useMemo(()=>new Map(request.rows.map(r=>[r.id,r])),[request]);
+ const questions=questionFile?.questions??[],suggestions=suggestAnswers(request,questions,selectedProfile),reused=questions.filter(q=>Object.hasOwn(suggestions,q.id)&&suggestions[q.id]===answers[q.id]),fresh=questions.filter(q=>!reused.includes(q)),rowMap=useMemo(()=>new Map(request.rows.map(r=>[r.id,r])),[request]);
  const ready=useMemo(()=>{if(!response||!confirmed)return null;try{
   const analysis=analysisReviewItems(evidence,confirmed,response);
   const kept=retainDecisions(analysis.issues,decisions);
@@ -60,8 +60,8 @@ export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,o
  }catch(e){if(id===token.current)setError(e.message)}finally{if(id===token.current)setBusy(false)}}
  async function confirmAnswers(){setBusy(true);setError('');setProfileError('');try{
   const result=confirmAnalysisAnswers(request,questionFile,answers);
-  const saved=await saveAIProfile(request,result,title,selectedProfile);
-  if(saved){setProfiles(p=>[...p.filter(x=>x.name!==saved.name),saved]);setProfileName(saved.name)}
+  const saved=await saveAIProfile(request,result,title,selectedProfile,profileName);
+  if(saved){setProfiles(p=>[...p.filter(x=>x.name!==saved.name||x.sourceType!==saved.sourceType),saved]);setProfileName(saved.name)}
   setConfirmed(result);resetResult();setStage('result');downloadAnalysis(result,name+'.answers.json')
  }catch(e){setError(e.message)}finally{setBusy(false)}}
  function chooseWork(value){setProfileName(value);setTitle(value||name.slice(0,100));setQuestionFile(null);setAnswers({});setConfirmed(null);resetResult()}
@@ -72,8 +72,8 @@ export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,o
  return <section className="ai-flow">
  <header><div className="ai-flow-heading"><h3>{stage==='questions'?'작성 규칙 확인':stage==='result'?'분석 결과 가져오기':'대본 검수'}</h3><span className="studio-save-state" data-state={saveStatus?.state} data-testid="studio-save-status" aria-live="polite">{saveStatus?.state==='error'?'저장 실패':saveStatus?.state==='saved'?(saveStatus.message||'저장됨'):'저장 중…'}</span><small>{stage==='questions'||stage==='result'?'2 / 3':'3 / 3'}</small></div><p>{name} · 외부 AI 파일 연동</p>{saveStatus?.state==='error'&&<p role="alert">{saveStatus.message} · 종료하면 최신 변경 내용이 유실될 수 있습니다.</p>}</header>
  {stage==='questions'&&<>
- {profilesReady&&profiles.length>0&&<label>작품<select aria-label="기존 작품" value={profileName} disabled={busy} onChange={e=>chooseWork(e.target.value)}><option value="">새로운 작품</option>{profiles.map(p=><option key={p.name} value={p.name}>{p.name}</option>)}</select></label>}
- <label>작품 이름<input value={title} maxLength={100} readOnly={!!selectedProfile} onChange={e=>setTitle(e.target.value)}/></label>
+ {profilesReady&&profiles.length>0&&<label>작품<select aria-label="기존 작품" value={profileName} disabled={busy} onChange={e=>chooseWork(e.target.value)}><option value="">새로운 작품</option>{workNames.map(n=><option key={n} value={n}>{n}</option>)}</select></label>}
+ <label>작품 이름<input value={title} maxLength={100} readOnly={!!profileName} onChange={e=>setTitle(e.target.value)}/></label>
  {profileError&&<p role="alert">작품 규칙 저장소 · {profileError}</p>}
  {!questionFile?<><p>분석 요청 JSON을 외부 AI에 전달하고, 받은 질문 JSON을 가져오세요. 문서는 자동 전송되지 않습니다.</p>{hints.length>0&&<small>기존 규칙 {hints.length}개 적용 제안</small>}<button className="primary" disabled={!profilesReady||busy} onClick={()=>downloadAnalysis({...request,profileHints:hints},name+'.request.json')}>분석 요청 내보내기</button><JsonInput label="AI 질문 가져오기" busy={busy||!profilesReady} onFile={f=>importFile(f,'questions')}/></>:<>
  {reused.length>0&&<details className="ai-reused"><summary>기존 규칙 {reused.length}개 적용 제안</summary><div className="ai-question-list">{reused.map(renderQuestion)}</div></details>}

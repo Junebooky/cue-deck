@@ -80,14 +80,14 @@ export function createStudioWriter(initialGeneration){
 }
 
 export function loadAIProfiles(){return queue.then(()=>transaction('readonly',value=>(Array.isArray(value)?value:[]).map(cleanProfile).filter(Boolean),PROFILES))}
-export function saveAIProfile(request,confirmed,name,prior){
+export function saveAIProfile(request,confirmed,name,prior,selectedName=''){
  const candidate=updateProfile(request,confirmed,name,prior);
  if(!candidate)return Promise.resolve(null);
  const operation=queue.then(()=>transaction('readwrite',(value,store)=>{
   const profiles=(Array.isArray(value)?value:[]).map(cleanProfile).filter(Boolean);
-  const current=profiles.find(p=>p.name===candidate.name);
-  if(prior?.name!==candidate.name&&current||prior?.name===candidate.name&&current?.revision!==prior.revision)fail('작품 규칙이 이미 저장되었거나 변경되었습니다. 작품을 다시 선택하세요.');
-  if(!current&&profiles.length>=100)fail('작품 규칙 저장 한도에 도달했습니다.');
-  const next=[...profiles.filter(p=>p.name!==candidate.name),candidate];store.put(next,PROFILES);return candidate;
+  const sameWork=profiles.filter(p=>p.name===candidate.name),current=sameWork.find(p=>p.sourceType===candidate.sourceType);
+  if((sameWork.length&&selectedName!==candidate.name)||(current&&(!prior||current.revision!==prior.revision))||(!current&&prior))fail('작품 규칙이 이미 저장되었거나 변경되었습니다. 작품을 다시 선택하세요.');
+  if(!current&&profiles.length>=200)fail('작품 규칙 저장 한도에 도달했습니다.');
+  const next=[...profiles.filter(p=>p.name!==candidate.name||p.sourceType!==candidate.sourceType),candidate];store.put(next,PROFILES);return candidate;
  },PROFILES));queue=operation.catch(()=>{});return operation;
 }
