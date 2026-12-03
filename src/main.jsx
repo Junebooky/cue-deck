@@ -106,7 +106,7 @@ function LibraryIcon({name,size=16}){
 }
 function DeleteSummary({type,title,detail,children}){
  const cue=type==='cue';
- return <section className="delete-summary"><div className="confirmation-symbol danger-symbol"><LibraryIcon name="trash" size={22}/></div><h2>{cue?'이 큐를 삭제할까요?':'이 대본을 삭제할까요?'}</h2><div className="delete-target-summary"><small>{title}</small><strong>{detail}</strong></div><div className="delete-consequences"><div><LibraryIcon name="check"/><span>{cue?'원본 대본은 유지돼요.':'원본 파일과 리허설 기록은 유지돼요.'}</span></div><div><LibraryIcon name={cue?'history':'upload'}/><span>{cue?'수정 이력에서 복원할 수 있어요.':'JSON 파일을 다시 불러올 수 있어요.'}</span></div>{cue&&<small>이후 큐 번호는 자동으로 조정돼요.</small>}</div>{children}</section>
+ return <section className="delete-summary"><div className="confirmation-symbol danger-symbol"><LibraryIcon name="trash" size={22}/></div><h2>{cue?'이 큐를 삭제할까요?':'이 대본을 삭제할까요?'}</h2><div className="delete-target-summary"><small>{title}</small><strong>{detail}</strong></div><div className="delete-consequences"><small>{cue?'송출 큐만 삭제돼요.':'로컬 대본 목록에서 이 버전만 삭제돼요.'}</small><div><LibraryIcon name="check"/><span>{cue?'원본 대본은 유지돼요.':'원본 파일과 리허설 기록은 유지돼요.'}</span></div><div><LibraryIcon name={cue?'history':'upload'}/><span>{cue?'수정 이력에서 복원할 수 있어요.':'JSON 파일을 다시 불러올 수 있어요.'}</span></div>{cue&&<small>이후 큐 번호는 자동으로 조정돼요.</small>}</div>{children}</section>
 }
 function LibraryVersions({versions,active,locked,busy,canDelete,onInspect,onDelete}){
  const [menu,setMenu]=useState(null),root=useRef(null);
