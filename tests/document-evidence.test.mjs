@@ -16,3 +16,11 @@ test('Word nested table evidence preserves order and exact paragraph text',()=>{
  const doc={type:'docx',blocks:[paragraph('a','  가사 '),{kind:'table',rows:[{cells:[{blocks:[paragraph('b','왼쪽')]},{blocks:[paragraph('c','오른쪽')]}]}]},paragraph('d','끝')]};
  assert.deepEqual(evidenceRows(doc).map(r=>r.text),['  가사 ','왼쪽','오른쪽','끝']);
 });
+
+test('analysis evidence retains table identity and native PDF item positions',()=>{
+ const para=(id,text)=>({kind:'paragraph',id,text,runs:[]});
+ const rows=evidenceRows({type:'docx',blocks:[{kind:'table',id:'t',rows:[{cells:[{blocks:[para('l','왼쪽')]},{blocks:[para('r','오른쪽')],gridSpan:'2'}]}]}]});
+ assert.deepEqual(rows.map(r=>r.tablePath[0]),[{tableId:'t',row:0,cell:0,gridSpan:null,vMerge:null},{tableId:'t',row:0,cell:1,gridSpan:'2',vMerge:null}]);
+ const p=pdfPageEvidence(1,{width:600,height:800,rotation:0},{styles:{},items:[{str:'가사',transform:[1,0,0,1,10,20],hasEOL:true}]});
+ assert.deepEqual(evidenceRows({type:'pdf',pages:[p]})[0].pdfItems[0].transform,[1,0,0,1,10,20]);
+});

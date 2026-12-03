@@ -1,6 +1,6 @@
 # AI-first analysis contract v1
 
-Master Rules live in src/master-rules.mjs. They are independent of the writer-specific formatting profile. Source export embeds analysisRequest, with source hash, master rules version, source IDs, original text/runs, table evidence in the enclosing original source artifact, and UTF-16 offsets. Keep the original document for layout verification. PDF font color/bold and reading order remain unverified.
+Master Rules live in src/master-rules.mjs. They are independent of the writer-specific formatting profile. Source export embeds analysisRequest, with source hash, master rules version, source IDs, original text/runs, row-level Word table paths, native PDF item coordinates, and full original evidence in the enclosing source artifact, and UTF-16 offsets. Keep the original document for layout verification. PDF font color/bold and reading order remain unverified.
 
 ## Two passes
 1. Send the analysis request (and original document/layout if authorized) to a future provider. Request cue-deck-analysis-questions; each question has unique id, observed pattern, prompt, 1–5 exampleRowIds, and semantic options including review. Ask only about actual patterns, not each line.
@@ -12,3 +12,5 @@ Assignments: id, kind (lyric/dialogue/nar/place/direction/heading/blank/review).
 
 ## Scope and next steps
 P01–P04 only: master policy, request, questions/answers, result validator and existing export integration. P05–P07 will compile approved source ranges into actual cue frames, validate full cue coverage, support cross-row/table alignment and provide compact exception review. Per-row overlap is not a timing guarantee. No API, upload, provider selection or key UI. Source text is untrusted data, not instructions. No automatic performance activation. The existing manual workflow is retained. Request export is local and does not send a document anywhere.
+
+The request includes a compact machine-readable response contract so a future provider can construct the expected question/result artifacts. Word tablePath indices are zero-based and include merge metadata. PDF pageRef and pdfItems preserve extracted coordinates, not inferred semantics.
