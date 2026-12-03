@@ -370,3 +370,22 @@
 .cue-text-diff-row>div>div{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.6}
 .cue-diff-before del{color:#f1b0b9;background:#623840}
 .cue-diff-after ins{color:#bee7c9;background:#31543d;text-decoration:none}
+
+/* Operator-only: upcoming singer names and immediate BLACK reading-step signal. */
+.console .monitors .next-vocal-card{display:flex;align-items:center;gap:8px;padding:4px 8px;min-height:24px;border-radius:5px;animation:none;background:#22252c;border:1px solid #363c47}
+.console .monitors .next-vocal-title{flex:none;font-size:11px;color:#a7afbc;white-space:nowrap}
+.console .monitors .next-vocal-lanes{display:flex;flex:1;min-width:0;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:3px 10px}
+.console .monitors .next-vocal-name{font-size:12px;line-height:1.3;font-weight:700;color:#e8ebf0;overflow-wrap:anywhere;min-width:0}
+.console .monitors .monitor-black-signal{display:flex;flex-shrink:0;min-height:27px;align-items:center;justify-content:center;gap:7px;padding:4px 8px;border:1px solid #786746;border-radius:5px;background:#25231f;color:#f0d39e;font-size:12px;line-height:1.35}
+.monitor-black-icon{color:#070809;outline:1px solid #c2a571;outline-offset:1px;font-size:9px;line-height:1}.monitor-black-next{font-size:11px;color:#c4b598}.monitor-black-signal strong{font-weight:700}
+
+/* A layout: inline speaker names inherit the monitor's semantic color. */
+.console .monitors .monitor-label{gap:6px}
+.console .monitors .program-title,.console .monitors .preview-title{display:flex;flex:1;min-width:0;align-items:center;gap:6px;flex-wrap:wrap;color:inherit}
+.console .monitors .monitor-label>.program-title{color:inherit}
+.console .monitors .monitor-label>.program-title>.program-lamp{flex:none}
+.console .monitors .monitor-label>span{flex:none;white-space:nowrap}
+.console .monitors .monitor-title-text{color:inherit;white-space:nowrap;flex:none}
+.console .monitors .monitor-inline-names{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:0 3px;min-width:0;max-width:100%;padding-left:6px;border-left:1px solid #535865;color:inherit;letter-spacing:0;line-height:1.25}
+.console .monitors .monitor-inline-names .monitor-singer,.console .monitors .monitor-inline-names .monitor-event{color:inherit;font-size:clamp(11.9px,1.05vw,15.4px);font-weight:700;letter-spacing:0;white-space:normal;overflow:visible;overflow-wrap:anywhere;max-width:100%}
+.console .monitors .monitor-name-separator{color:inherit;opacity:.65}

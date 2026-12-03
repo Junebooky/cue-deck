@@ -491,17 +491,19 @@ test('search then click any dialogue: exact reader, BLACK, rebased preview and a
 test('right arrow button forecasts the actual next arrow even when canonical preview is a lyric',async({page})=>{
  const {demo}=await import('../../src/demo.mjs');const d=structuredClone(demo);
  d.productionId='arrow-hint-fixture';d.title='다음 BLACK 우측 표시 검증';
- d.blocks.splice(4,0,{id:'next-drama',sceneId:'s1',kind:'dialogue',actor:'A',text:'가사 중간 드라마'},{id:'next-nar',sceneId:'s1',kind:'nar',actor:'NAR',text:'가사 중간 NAR'});
+ d.blocks.splice(4,0,{id:'next-drama',sceneId:'s1',kind:'dialogue',actor:'A',text:'가사 중간 드라마'},{id:'next-drama-2',sceneId:'s1',kind:'dialogue',actor:'B',text:'연속 드라마'},{id:'next-nar',sceneId:'s1',kind:'nar',actor:'NAR',text:'가사 중간 NAR'});
  await page.goto('/');await page.getByRole('button',{name:'대본 관리'}).click();
  await page.getByLabel('공연 데이터 파일').setInputFiles({name:'arrow-hint.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(d))});
  await page.locator('.version').filter({hasText:d.title}).getByRole('button',{name:'활성화'}).click();
  await expect(page.locator('.brand')).toContainText(d.title);await page.getByRole('button',{name:'닫기',exact:true}).click();
- const hint=page.locator('.transport .arrow-output-hint'),preview=page.locator('.monitors .preview-frame'),program=page.locator('.monitors .program-frame');
- await expect(hint).toHaveAttribute('data-kind','place');
+ const hint=page.locator('.transport .arrow-output-hint'),preview=page.locator('.monitors .preview-frame'),program=page.locator('.monitors .program-frame'),signal=page.locator('.monitors .monitor-black-signal');
+ await expect(hint).toHaveAttribute('data-kind','place');await expect(signal).toHaveCount(0);
  await page.locator('#block-b4 .block-text').click();await expect(program).toHaveAttribute('data-kind','solo');
- await expect(preview).toHaveAttribute('data-kind','overlap');await expect(hint).toContainText('BLACK · 드라마');
- await page.keyboard.press('ArrowRight');await expect(program).toHaveAttribute('data-kind','black');await expect(hint).toContainText('BLACK · NAR');
- await page.keyboard.press('ArrowRight');await expect(hint).toHaveAttribute('data-kind','lyric');await expect(program).toHaveAttribute('data-kind','black');
+ await expect(preview).toHaveAttribute('data-kind','overlap');await expect(hint).toContainText('BLACK · 드라마');await expect(signal).toContainText('드라마 / BLACK');await expect(signal).toHaveAttribute('data-reader-key','read:next-drama');
+ const originalPreview=await preview.locator('.caption-cell').allTextContents();const ratio=await preview.evaluate(el=>el.getBoundingClientRect().width/el.getBoundingClientRect().height);expect(ratio).toBeCloseTo(16/9,1);expect(await signal.evaluate(el=>el.previousElementSibling.classList.contains('operator-caption-wrap')&&el.nextElementSibling.classList.contains('preview-label'))).toBe(true);
+ await page.keyboard.press('ArrowRight');await expect(program).toHaveAttribute('data-kind','black');await expect(signal).toHaveAttribute('data-reader-key','read:next-drama-2');await expect(signal).toContainText('드라마 / BLACK');await expect(preview.locator('.caption-cell')).toHaveText(originalPreview);
+ await page.keyboard.press('ArrowRight');await expect(hint).toContainText('BLACK · NAR');await expect(signal).toContainText('NAR / BLACK');await expect(preview.locator('.caption-cell')).toHaveText(originalPreview);
+ await page.keyboard.press('ArrowRight');await expect(hint).toHaveAttribute('data-kind','lyric');await expect(program).toHaveAttribute('data-kind','black');await expect(signal).toHaveCount(0);await expect(preview.locator('.caption-cell')).toHaveText(originalPreview);
  await page.keyboard.press('ArrowRight');await expect(program).toHaveAttribute('data-kind','overlap');await expect(hint).toContainText('BLACK · 드라마');await expect(preview).toHaveAttribute('data-kind','black');
  await page.keyboard.press('ArrowLeft');await expect(hint).toHaveAttribute('data-kind','lyric');
  await page.locator('#block-b11 .block-text').click();await expect(hint).toHaveAttribute('data-kind','end');
@@ -585,25 +587,27 @@ test('opening image is raised equally in Program and audience without clipping a
 
 test('operator monitor names and conditional next vocal replace redundant trigger list',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
- const monitors=page.locator('.monitors'),program=monitors.locator('.monitor-cue-header').nth(0),preview=monitors.locator('.monitor-cue-header').nth(1),lookahead=monitors.locator('.next-vocal-card');
+ const monitors=page.locator('.monitors'),program=monitors.locator('.live-label .monitor-inline-names'),preview=monitors.locator('.preview-label .monitor-inline-names'),lookahead=monitors.locator('.next-vocal-card');
  await expect(monitors.locator('.trigger,.upnext')).toHaveCount(0);
  await expect(preview).toContainText('시간 · 장소');
- await expect(program).toHaveCSS('border-top-style','dashed');
- await expect(program).toHaveCSS('border-top-color','rgb(219, 155, 155)');
- await expect(preview).toHaveCSS('border-top-style','dashed');
- await expect(preview).toHaveCSS('border-top-color','rgb(168, 223, 189)');
+ await expect(monitors.locator('.monitor-cue-header')).toHaveCount(0);
+ await expect(program).toHaveCSS('color','rgb(219, 155, 155)');
+ await expect(preview.locator('.monitor-event')).toHaveCSS('color','rgb(168, 223, 189)');
+ expect(await program.evaluate(el=>el.previousElementSibling.textContent==='PROGRAM')).toBe(true);
+ expect(await preview.evaluate(el=>el.previousElementSibling.textContent==='● PREVIEW')).toBe(true);
  await expect(lookahead).toContainText('배우 A');
  await page.locator('#block-b4 .block-text').click();
  await expect(program.locator('.monitor-singer')).toHaveText(['배우 A']);
  await expect(preview.locator('.monitor-singer')).toHaveText(['배우 A','배우 B']);
- await expect(preview).toHaveCSS('border-top-color','rgb(170, 195, 246)');
+ await expect(program.locator('.monitor-singer')).toHaveCSS('color','rgb(219, 155, 155)');
+ for(const singer of await preview.locator('.monitor-singer').all())await expect(singer).toHaveCSS('color','rgb(170, 195, 246)');
  await expect(lookahead).toHaveCount(0);
  await expect(monitors.locator('.program-frame .monitor-singer,.preview-frame .monitor-singer')).toHaveCount(0);
  await go(page).click();
  await expect(program.locator('.monitor-singer')).toHaveText(['배우 A','배우 B']);
  await expect(preview).toHaveText('BLACK');
  await expect(lookahead).toContainText('배우 B');
- await expect(lookahead).toContainText('바람이 부는 아침');
+ await expect(lookahead).not.toContainText('바람이 부는 아침');await expect(lookahead.locator('.next-vocal-name')).toHaveText(['배우 B']);expect(await lookahead.evaluate(el=>el.nextElementSibling.classList.contains('operator-caption-wrap'))).toBe(true);
  await go(page).click();
  await expect(program).toHaveText('BLACK');
  await expect(preview).toContainText('시간 · 장소');
@@ -611,7 +615,7 @@ test('operator monitor names and conditional next vocal replace redundant trigge
  await expect(preview).toHaveText('마지막 큐 완료');
  await expect(lookahead).toHaveCount(0);
  await page.goto('/?mode=audience');
- await expect(page.locator('.monitor-cue-header,.next-vocal-card')).toHaveCount(0);
+ await expect(page.locator('.monitor-cue-header,.monitor-inline-names,.next-vocal-card,.monitor-black-signal')).toHaveCount(0);
 });
 
 test('script uses a single borderless plus and no legacy add buttons',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();const script=page.locator('.script-scroll');await expect(script.getByRole('button',{name:/^\+\s*(드라마|BLACK|CUE)$/})).toHaveCount(0);const plus=script.locator('#block-b4 .insert-plus');await expect(plus).toHaveCount(1);await expect(plus).toHaveCSS('border-top-width','0px');await expect(plus).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await plus.click();await expect(page.getByRole('menuitem',{name:'드라마',exact:true})).toBeVisible();});
@@ -784,9 +788,9 @@ test('anchored reader settings resize real cards without modal or changing playb
  await trigger.click();const pop=page.getByRole('dialog',{name:'운영 설정'});
  await expect(pop).toBeVisible();await expect(pop).toHaveAttribute('aria-modal','false');await expect(page.locator('.overlay')).toHaveCount(0);await expect(trigger).toHaveAttribute('aria-expanded','true');
  await pop.getByRole('slider',{name:'대본 글자 크기',exact:true}).fill('24');await expect(page.locator('.script-scroll')).toHaveCSS('font-size','24px');
- await expect.poll(()=>card.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThan(height);await expect(card).toBeInViewport();await expect(progress).toHaveText(before);
+ await expect.poll(()=>card.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThan(height);await expect(card).toBeInViewport();await expect(progress).toHaveText(before,{useInnerText:true});
  await expect(pop.getByRole('button',{name:'완료',exact:true})).toHaveCount(0);
- await page.keyboard.press('Escape');await expect(pop).toHaveCount(0);await expect(progress).toHaveText(before);
+ await page.keyboard.press('Escape');await expect(pop).toHaveCount(0);await expect(progress).toHaveText(before,{useInnerText:true});
  await page.reload();await expect(page.locator('.script-scroll')).toHaveCSS('font-size','24px');await trigger.click();await trigger.click();await expect(pop).toHaveCount(0);
  await trigger.click();await page.locator('.brand').click();await expect(pop).toHaveCount(0);
 });
