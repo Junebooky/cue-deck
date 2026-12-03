@@ -4,3 +4,6 @@ Open 대본 가져오기 while off-air. Select PDF or DOCX, review original sour
 - PDF: pages, native text items, transform, width, height, font references, line-end markers; reading order, color, bold and tables are not guaranteed. OCR is flagged but not implemented. CMaps and standard fonts are packaged locally.
 - Limits: 30 MB input, 20 MB selected Word XML, 500 PDF pages. Unsupported/ambiguous items need review. PDF worker/browser and Electron file loading must be tested before release.
 - Next: profile analysis, human confirmation, deterministic cue compiler and revision reconciliation. Never pass unapproved evidence into Live.
+
+## Phase 02 foundation
+Rule confirmation is integrated in the import dialog. Only detected format patterns are shown; suggestions are local heuristics, not AI. No rule is applied until explicitly selected; ambiguous, conflicting, OCR-required and unmatched rows remain review-only. Profiles are saved by explicit work name in local browser/Electron storage and selected manually for reuse. Exported evidence includes the confirmed profile and candidate assignments. No approved performance package is generated. External AI/provider, secure opt-in and PDF rendered style evidence remain separate future work.

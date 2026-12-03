@@ -30,3 +30,16 @@ test('PDF worker reads text and flags blank pages without auto-activating',async
  await expect(dialog.locator('.document-summary')).toContainText('2쪽');
  await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
 });
+
+test('profile rules require explicit selection and can be reused without affecting playback',async({page})=>{
+ const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ const xml='<w:document xmlns:w="'+ns+'"><w:body><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>가사 예시</w:t></w:r></w:p><w:p><w:r><w:t>일반 문장</w:t></w:r></w:p></w:body></w:document>';
+ const file={name:'rules.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(zipSync({'word/document.xml':strToU8(xml)}))};
+ await page.goto('/');await page.getByRole('button',{name:'대본 가져오기'}).click();
+ const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});await dialog.getByLabel('원본 대본 파일').setInputFiles(file);await dialog.getByRole('button',{name:'규칙 확인'}).click();
+ await dialog.getByLabel('작품 이름').fill('작품 A');await expect(dialog.getByRole('button',{name:'규칙 저장'})).toBeDisabled();
+ await dialog.getByLabel('굵은 글씨').selectOption('lyric');await expect(dialog.getByRole('status')).toContainText('1개 규칙 일치');await dialog.getByRole('button',{name:'규칙 저장'}).click();
+ await expect(dialog.getByRole('status')).toContainText('1개 개별 확인 필요');await dialog.getByRole('button',{name:'닫기'}).click();
+ await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByLabel('원본 대본 파일').setInputFiles(file);await dialog.getByRole('button',{name:'규칙 확인'}).click();await dialog.getByLabel('기존 작품 프로필').selectOption('작품 A');await expect(dialog.getByLabel('굵은 글씨')).toHaveValue('lyric');
+ await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
+});
