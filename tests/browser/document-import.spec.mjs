@@ -157,7 +157,7 @@ test('identical punctuation approval is opt-in, source-specific and restored wit
  const assignments=texts.map((text,i)=>{const end=text.length-(i===3?2:1);return {id:'b-'+(i+1),kind:'lyric',voiceMode:'solo',parts:[{start:0,end,role:'caption',actor:'지수'},{start:end,end:text.length,role:'exclude-review',reason:'제외 제안'}]}});
  await dialog.getByLabel('AI 분석 결과 가져오기',{exact:true}).setInputFiles(json('result.json',{...header('cue-deck-analysis-result'),answers:answers.answers,assignments}));
  await expect(dialog.getByRole('status')).toContainText('4개 확인 필요');const batch=dialog.getByLabel('동일한 문장 끝 쉼표 제외 2개에 모두 적용');await expect(batch).not.toBeChecked();await expect(dialog.getByRole('button',{name:'확인',exact:true})).toBeVisible();
- await dialog.getByText('적용 대상 2개 보기',{exact:true}).click();await expect(dialog.locator('.ai-batch-row')).toHaveCount(2);await expect(dialog.locator('.ai-batch-row').nth(1)).toContainText('다음 가사,');await batch.check();await dialog.getByRole('button',{name:'2개 일괄 확인'}).click();
+ await dialog.getByText('적용 대상 2개 보기',{exact:true}).click();await expect(dialog.locator('.ai-batch-row')).toHaveCount(2);await expect(dialog.locator('.ai-batch-row').nth(1)).toContainText('다음 가사,');await batch.check();await dialog.getByRole('region',{name:'생성 자막 및 검수'}).focus();await page.keyboard.press('Enter');await expect(dialog.getByRole('status')).toContainText('4개 확인 필요');await dialog.getByRole('button',{name:'2개 일괄 확인'}).click();
  await expect(dialog.getByRole('status')).toContainText('2개 확인 필요');await expect(dialog.locator('.ai-batch')).toHaveCount(0);await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toHaveCount(0);await expect(dialog.getByTestId('studio-save-status')).toHaveText('저장됨');
  await dialog.getByRole('button',{name:'닫기'}).click();await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByRole('button',{name:'이어서 작업'}).click();await expect(dialog.getByRole('status')).toContainText('2개 확인 필요');await expect(dialog.locator('.ai-batch')).toHaveCount(0);await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toHaveCount(0);await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
 });
@@ -287,13 +287,13 @@ test('reference source mapping previews repeated Word candidates and saves a sep
  await expect(dialog.getByTestId('source-map-load-state')).toHaveCount(0,{timeout:10000});await expect(cue).toBeVisible();await cue.selectOption('c3');
  await dialog.getByLabel('확인 후 다음 미검수 문단으로 이동').uncheck();
  const candidates=dialog.getByRole('group',{name:'원본 위치 후보'});await expect(candidates.getByRole('button')).toHaveCount(2);
- const confirm=dialog.getByRole('button',{name:'이 위치에 연결하기'});await expect(confirm).toBeDisabled();
+ const confirm=dialog.getByRole('button',{name:'이 위치에 연결하기'}),mapKeys=dialog.getByRole('region',{name:'원본 연결 키보드 검수'});await expect(confirm).toBeDisabled();await mapKeys.focus();await page.keyboard.press('Enter');await expect(dialog.getByRole('progressbar',{name:'공연 원본 연결 진행률'})).toHaveAttribute('value','0');
  await candidates.getByRole('button').nth(1).click();const viewer=dialog.getByRole('region',{name:'Word 원본 뷰어'});await expect(viewer.locator('[data-source-row-id="b-2"] .word-source-highlight')).toHaveText(texts[1]);
- await confirm.click();await expect(dialog.getByRole('button',{name:/확인한 원본 위치 보기/})).toBeVisible();await expect(dialog.getByLabel('기존 원본 문단').locator('option:checked')).toContainText('연결 확인');
+ await mapKeys.focus();await page.keyboard.press('Enter');await expect(dialog.getByRole('button',{name:/확인한 원본 위치 보기/})).toBeVisible();await expect(dialog.getByLabel('기존 원본 문단').locator('option:checked')).toContainText('연결 확인');
  await expect(dialog.getByRole('progressbar',{name:'공연 원본 연결 진행률'})).toHaveAttribute('value','1');
  await dialog.getByRole('button',{name:'완료',exact:true}).click();await expect(cue.locator('option')).toHaveCount(1);
  await dialog.getByRole('button',{name:'미검수',exact:true}).click();await expect(cue.locator('option[value=c3]')).toHaveCount(0);
- await dialog.getByRole('button',{name:'전체',exact:true}).click();await cue.selectOption('c3');
+ await dialog.getByRole('button',{name:'전체',exact:true}).click();await cue.selectOption('c3');await mapKeys.focus();await page.keyboard.press('n');await expect(cue).toHaveValue('c4');await dialog.getByRole('button',{name:'전체',exact:true}).click();await cue.selectOption('c3');
  await expect(dialog.getByTestId('studio-save-status')).toHaveText('저장됨');
  await dialog.getByRole('button',{name:'닫기',exact:true}).click();await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByRole('button',{name:'이어서 작업'}).click();
  await dialog.getByRole('button',{name:'기존 공연 수정 이력'}).click();await dialog.getByRole('button',{name:'원본 연결',exact:true}).click();await dialog.getByLabel('원본 연결할 공연 큐').selectOption('c3');
