@@ -189,3 +189,50 @@ test('Word viewer preserves formatting, merged and blank cells, nested table and
  await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByRole('button',{name:'이어서 작업'}).click();await dialog.getByRole('button',{name:'이전',exact:true}).click();await dialog.getByText('원본 Word 보기',{exact:true}).click();
  await expect(viewer.getByText('중첩 가사')).toBeVisible();await expect(dialog.getByLabel('원본 Word 다시 선택')).toHaveCount(0);await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
 });
+
+async function importLinkedFixture(page,file,assignmentFor){
+ await page.goto('/');await page.getByRole('button',{name:'대본 가져오기'}).click();const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});
+ await dialog.getByLabel('원본 대본 파일').setInputFiles(file);await dialog.getByRole('button',{name:'AI 대본 제작'}).click();
+ const [req]=await Promise.all([page.waitForEvent('download',{timeout:8000}),dialog.getByRole('button',{name:'분석 요청 내보내기'}).click()]);const request=JSON.parse(await readFile(await req.path(),'utf8'));
+ const header=artifactType=>({artifactType,schemaVersion:1,masterRulesVersion:request.masterRulesVersion,sourceSha256:request.sourceSha256});
+ const json=(name,value)=>({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
+ await dialog.getByLabel('AI 질문 가져오기',{exact:true}).setInputFiles(json('q.json',{...header('cue-deck-analysis-questions'),questions:[]}));
+ const [ans]=await Promise.all([page.waitForEvent('download',{timeout:8000}),dialog.getByRole('button',{name:'답변 내보내기'}).click()]);const answers=JSON.parse(await readFile(await ans.path(),'utf8'));
+ await dialog.getByLabel('AI 분석 결과 가져오기',{exact:true}).setInputFiles(json('result.json',{...header('cue-deck-analysis-result'),answers:answers.answers,assignments:request.rows.map(assignmentFor)}));
+ return {dialog,request};
+}
+const soloRow=r=>({id:r.id,kind:'lyric',voiceMode:'solo',parts:[{start:0,end:r.text.length,role:'caption',actor:'지수'}]});
+test('Word navigation uses source identities, preserves split candidates and BLACK, and never changes PROGRAM',async({page})=>{
+ const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ const p=t=>'<w:p><w:r><w:t>'+t+'</w:t></w:r></w:p>';
+ const body=p('반복 가사')+p('대사')+Array.from({length:80},(_,i)=>p('무대 '+i)).join('')+p('반복 가사')+p('또 다른 가사')+p('대사2')+'<w:p><w:r><w:t>첫째</w:t><w:br/><w:t>둘째</w:t><w:br/><w:t>셋째</w:t></w:r></w:p>';
+ const file={name:'link.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(zipSync({'word/document.xml':strToU8('<w:document xmlns:w="'+ns+'"><w:body>'+body+'</w:body></w:document>')}))};
+ const {dialog,request}=await importLinkedFixture(page,file,r=>r.text.startsWith('무대')?{id:r.id,kind:'direction'}:r.text.startsWith('대사')?{id:r.id,kind:'dialogue'}:soloRow(r));
+ await expect(dialog.getByRole('status').first()).toContainText('4개 송출 큐');
+ await dialog.getByText('원본 Word 보기',{exact:true}).click();const viewer=dialog.getByRole('region',{name:'Word 원본 뷰어'}),toolbar=dialog.locator('.source-link-toolbar');
+ const repeats=request.rows.filter(r=>r.text==='반복 가사'),second=repeats[1],next=request.rows.find(r=>r.text==='또 다른 가사'),split=request.rows.find(r=>r.text.includes('셋째'));
+ await expect(toolbar).toContainText(repeats[0].location);
+ await dialog.getByRole('button',{name:'다음 검수 항목'}).click();await expect(dialog.locator('.preview-frame')).toHaveAttribute('data-kind','black');
+ await dialog.getByRole('button',{name:'다음 검수 항목'}).click();await expect(toolbar).toContainText(second.location);await expect(toolbar).toContainText(next.location);await expect(viewer.locator('.word-section-count')).toHaveText('구간 2 / 2');
+ await viewer.locator('[data-source-row-id="'+split.id+'"]').click();await expect(dialog.locator('.source-link-choice button')).toHaveCount(3);
+ await dialog.locator('.source-link-choice button').filter({hasText:'셋째'}).click();await expect(dialog.locator('.preview-frame')).toContainText('셋째');
+ await viewer.getByRole('button',{name:'이전 Word 구간'}).click();await viewer.locator('[data-source-row-id="'+repeats[0].id+'"]').click();await expect(toolbar).toContainText(repeats[0].location);
+ await dialog.getByLabel('원본 연동').uncheck();await viewer.getByRole('button',{name:'다음 Word 구간'}).click();await viewer.locator('[data-source-row-id="'+second.id+'"]').click();await expect(dialog.locator('.draft-preview>small').first()).toContainText('1 /');
+ await dialog.getByRole('button',{name:'닫기',exact:true}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
+});
+function linkPdf(){
+ const stream=t=>'BT /F1 16 Tf 72 220 Td ('+t+') Tj ET',a=stream('Repeated lyric'),b=stream('Repeated lyric');
+ const content=s=>'<< /Length '+s.length+' >>\nstream\n'+s+'\nendstream';
+ const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',content(a),'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 7 0 R >>',content(b)];
+ let source='%PDF-1.4\n';const offsets=[0];for(let i=0;i<objects.length;i++){offsets.push(source.length);source+=(i+1)+' 0 obj\n'+objects[i]+'\nendobj\n'}
+ const xref=source.length;source+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';return Buffer.from(source,'ascii');
+}
+test('PDF source navigation jumps pages and item selection resolves repeated lyrics by page identity',async({page})=>{
+ const {dialog,request}=await importLinkedFixture(page,{name:'link.pdf',mimeType:'application/pdf',buffer:linkPdf()},r=>r.text.trim()?soloRow(r):{id:r.id,kind:'blank'});
+ await expect(dialog.getByRole('status').first()).toContainText('1개 확인 필요');await dialog.getByRole('button',{name:'확인',exact:true}).click();await expect(dialog.getByRole('status').first()).toContainText('2개 송출 큐');
+ await dialog.getByText('원본 PDF 보기',{exact:true}).click();const viewer=dialog.getByRole('region',{name:'PDF 원본 뷰어'}),canvas=viewer.locator('canvas'),toolbar=dialog.locator('.source-link-toolbar');
+ await expect(canvas).toHaveAttribute('data-rendered-page','1');await dialog.getByRole('button',{name:'다음 검수 항목'}).click();await expect(canvas).toHaveAttribute('data-rendered-page','2');await expect(toolbar).toContainText('p.2');
+ await viewer.getByRole('button',{name:'이전 PDF 페이지'}).click();await expect(canvas).toHaveAttribute('data-rendered-page','1');
+ const size=await canvas.boundingBox();await canvas.click({position:{x:80/612*size.width,y:(792-228)/792*size.height}});await expect(toolbar).toContainText('p.1');await expect(dialog.locator('.draft-preview>small').first()).toContainText('1 / 2');
+ await dialog.getByRole('button',{name:'닫기',exact:true}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
+});

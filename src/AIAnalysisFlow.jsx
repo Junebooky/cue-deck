@@ -57,7 +57,7 @@ export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,r
  const target=deck?links.byStep.get(step?.key):issueSourceTarget(issue,request.rows);
  const sourceTarget=useMemo(()=>target?{...target,revision:jump}:null,[target?.key,target?.refs,target?.rowIds,jump]);
  function goTo(index){setCursor(index);setSourceSelection(null);setJump(n=>n+1)}
- function selectSource(ids){if(!linked||!deck)return;const matches=[...new Map(ids.flatMap(id=>links.byRow.get(id)??[]).map(t=>[t.key,t])).values()].sort((a,b)=>a.index-b.index);if(matches.length===1)goTo(matches[0].index);else setSourceSelection({ids,matches,deck})}
+ function selectSource(ids){if(!linked||!deck)return;const matches=[...new Map(ids.flatMap(id=>links.byRow.get(id)??[]).map(t=>[t.key,t])).values()].sort((a,b)=>a.index-b.index);if(matches.length===1&&ids.length===1)goTo(matches[0].index);else setSourceSelection({ids,matches,deck})}
  const selection=sourceSelection?.deck===deck?sourceSelection:null;
  const linkedBlocks=step?.kind==='cue'?(frame.sourceBlockIds??[step.blockId]).map(id=>blockMap.get(id)).filter(Boolean):sourceBlock?[sourceBlock]:[];
  const readerIndex=useMemo(()=>{const map=new Map();reader.forEach((s,i)=>{const ids=s.kind==='cue'?(deck.frames[s.index].sourceBlockIds??[s.blockId]):[s.blockId];ids.forEach(id=>{if(!map.has(id))map.set(id,i)})});return map},[reader,deck]);
@@ -94,7 +94,7 @@ export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,r
  {stage==='result'&&<><p>내보낸 답변 JSON을 같은 AI 대화에 전달하고, 전체 분석 결과 JSON을 가져오세요.</p><JsonInput label="AI 분석 결과 가져오기" busy={busy} onFile={f=>importFile(f,'result')}/><button disabled={busy} onClick={()=>downloadAnalysis(confirmed,name+'.answers.json')}>답변 다시 내보내기</button>{response&&<button disabled={busy} className="primary" onClick={()=>setStage('review')}>검수 계속하기</button>}</>}
  {stage==='review'&&<>
  {renderOriginal?.({target:linked?sourceTarget:null,onSelectRows:linked&&deck?selectSource:undefined,linked,onToggleLink:()=>{setLinked(x=>!x);setSourceSelection(null);setJump(n=>n+1)}})}
- {selection&&<div className="source-link-choice"><small>{selection.matches.length?'연결된 검수 항목 선택':'연결된 자막 또는 BLACK 단계가 없습니다.'}</small>{selection.matches.map(t=>{const s=reader[t.index],f=s.kind==='cue'?deck.frames[s.index]:null;return <button key={t.key} type="button" onClick={()=>goTo(t.index)}>{s.kind==='hold'?'BLACK':String(s.index+1).padStart(3,'0')} · {f?f.columns.flatMap(c=>c.lines).join(' / '):blockMap.get(s.blockId)?.text}</button>})}<button type="button" onClick={()=>setSourceSelection(null)}>닫기</button></div>}
+ {selection&&<div className="source-link-choice"><small>{selection.matches.length?(selection.ids.length>1?'겹친 원문 위치 · 연결된 검수 항목 선택':'연결된 검수 항목 선택'):'연결된 자막 또는 BLACK 단계가 없습니다.'}</small>{selection.matches.map(t=>{const s=reader[t.index],f=s.kind==='cue'?deck.frames[s.index]:null;return <button key={t.key} type="button" onClick={()=>goTo(t.index)}>{s.kind==='hold'?'BLACK':String(s.index+1).padStart(3,'0')} · {f?f.columns.flatMap(c=>c.lines).join(' / '):blockMap.get(s.blockId)?.text}</button>})}<button type="button" onClick={()=>setSourceSelection(null)}>닫기</button></div>}
  {deck&&linked&&(!target||links.invalid.length>0)&&<small>일부 원문 연결을 확인할 수 없습니다. 위치를 추정하지 않습니다.</small>}
  {ready?.error&&<p role="alert">{ready.error} · 분석 결과를 수정하여 다시 가져오세요.</p>}
  {issue&&<><p role="status">{pending.length}개 확인 필요</p><article className="ai-issue"><strong>{issue.detail}</strong>
