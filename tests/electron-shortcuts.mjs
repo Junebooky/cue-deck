@@ -51,13 +51,13 @@ try{
   const live=await page.evaluate(()=>window.deckAPI.state());
   assert.equal(live.output.open,true);assert.equal(live.output.localOnly,true);assert.equal(live.output.ack,-1);
   assert.equal(await page.evaluate(async()=>{try{await window.deckAPI.editCue('demo',{});return false}catch{return true}}),true);
-  await page.getByRole('button',{name:'대본 검색',exact:true}).click();
+  await page.getByRole('button',{name:'검색',exact:true}).click();await page.getByRole('dialog',{name:'검색',exact:true}).getByRole('button',{name:/^대본 검색/}).click();
   await page.getByRole('textbox',{name:'대사 · 가사 검색'}).fill('우리의 길을 찾아가');
   await page.locator('#block-b4 .block-text').click();
   await captionCount(2);
   assert.equal((await page.evaluate(()=>window.deckAPI.state())).state.index,2);
   const baseStyle=await page.evaluate(()=>window.deckAPI.state());
-  await page.getByRole('button',{name:/^관객 자막 스타일 \d+%$/}).click();
+  await page.getByRole('button',{name:'더보기',exact:true}).click();await page.getByRole('button',{name:/^관객 자막 스타일 \d+%$/}).click();
   const liveStyle=page.locator('.caption-style-dialog');
   await liveStyle.getByLabel('수직 위치',{exact:true}).fill('-20');
   await page.waitForFunction(()=>Math.abs(Number(document.querySelector('.program-frame .caption-grid')?.dataset.yOffset)+20)<.1);
@@ -71,7 +71,7 @@ try{
   assert.equal((await page.evaluate(()=>window.deckAPI.state())).liveCaptionStyle,null);
   await page.evaluate(()=>document.activeElement?.blur());await page.keyboard.press('Space');await captionCount(4);
   assert.equal((await page.evaluate(()=>window.deckAPI.state())).state.index,3);
-  await page.getByRole('button',{name:'대본 검색',exact:true}).click();
+  await page.getByRole('button',{name:'검색',exact:true}).click();await page.getByRole('dialog',{name:'검색',exact:true}).getByRole('button',{name:/^대본 검색/}).click();
   await page.getByRole('textbox',{name:'대사 · 가사 검색'}).fill('악보');
   await page.locator('#block-b2 .block-text').click();await captionCount(0);
   await page.waitForFunction(()=>document.querySelector('#block-b2')?.classList.contains('reading-hold'));

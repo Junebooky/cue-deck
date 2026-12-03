@@ -27,7 +27,7 @@ try{
  const lines=await caption.locator('.caption-cell').allTextContents();
  const size=await grid.evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
  const dialog=operator.locator('.caption-style-dialog');
- const open=async()=>{await operator.getByRole('button',{name:/^관객 자막 스타일 \d+%$/}).click();await dialog.waitFor({state:'visible'})};
+ const open=async()=>{await operator.getByRole('button',{name:'더보기',exact:true}).click();await operator.getByRole('button',{name:/^관객 자막 스타일 \d+%$/}).click();await dialog.waitFor({state:'visible'})};
  const style=async(scale,y)=>{await dialog.getByRole('slider',{name:'관객 자막 크기'}).fill(String(scale));await dialog.getByRole('slider',{name:'수직 위치'}).fill(String(y));await audience.waitForFunction(({sel,scale,y})=>{const c=document.querySelector(sel);return c?.dataset.scale===String(scale)&&Math.abs(Number(c.querySelector('.caption-grid').dataset.yOffset)-y)<.1},{sel:selector,scale,y});await operator.waitForFunction(async()=> (await window.deckAPI.state()).output.ready)};
  await open();await style(45,-20);
  const draft=await operator.evaluate(()=>window.deckAPI.state());

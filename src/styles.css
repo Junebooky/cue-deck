@@ -164,7 +164,6 @@
 .focus-output{font-weight:750;flex:none;letter-spacing:.04em}
 .focus-output.on-air{color:#f4a9b0}.focus-output.waiting,.focus-output.testing{color:#f3ce8e}
 .focus-scene{min-width:0;overflow:hidden;text-overflow:ellipsis;max-width:32%}
-.focus-progress{font-variant-numeric:tabular-nums;flex:none;color:#c6cfde}
 .console.performance-focus .script{padding:4px}
 .console.performance-focus .script-title,.console.performance-focus .script-legend,.console.performance-focus .script-location,.console.performance-focus .reader-status{display:none}
 .console.performance-focus .search:not(.search-open){display:none}
@@ -382,3 +381,13 @@
 .console.performance-focus .script .cue-group .group-member.lyric .block-kind,
 .console.performance-focus .script .cue-tag.cue-solo .cue-kind-text{display:none}
 .console.performance-focus .script .cue-group-header{padding-block:2px 4px}
+
+/* Performance toolbar: compact icon actions and one anchored menu per task. */
+.console .focus-status .script-icon-action{width:32px;min-width:32px;height:30px;padding:4px;border-radius:7px}
+.console .focus-status .focus-end-action{color:#e8a6ac;background:#35292e;border-color:#62434c;border-radius:6px;padding:6px 10px;flex-shrink:0}
+.console .focus-status .focus-end-action:hover:not(:disabled){background:#4a333a}
+.console .focus-toolbar-popover{width:min(260px,calc(100vw - 16px));padding:9px;gap:6px}
+.focus-toolbar-menu{display:grid;gap:3px}
+.console .focus-toolbar-menu button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;width:100%;min-height:34px;padding:7px 9px;border:1px solid transparent;border-radius:6px;background:transparent;color:#e0e5ee;font-size:12px}
+.console .focus-toolbar-menu button:hover:not(:disabled),.console .focus-toolbar-menu button:focus-visible{background:#343e4d;border-color:#4a576b}
+.focus-toolbar-menu small,.focus-toolbar-menu b{font-size:11px;color:#b1bdce;font-weight:500;white-space:nowrap}
