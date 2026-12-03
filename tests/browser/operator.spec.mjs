@@ -112,7 +112,7 @@ test('legacy two-line audience frame groups both source cards; heading is a cent
  d.blocks.splice(0,0,{id:'heading-test',kind:'heading',actor:'',sceneId:'s1',text:'M01. 테스트 넘버 / 배우 A'});
  d.frames.unshift({id:'heading-black',blockId:'heading-test',kind:'black',trigger:'공연 시작',columns:[]});
  await page.goto('/');await page.getByRole('button',{name:'대본 관리'}).click();await page.getByLabel('공연 데이터 파일').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(d))});await page.locator('.version').filter({hasText:'프레임 연결 테스트'}).getByRole('button',{name:'활성화'}).click();await expect(page.locator('.brand')).toContainText('프레임 연결 테스트');await page.getByRole('button',{name:'닫기',exact:true}).click();
- const heading=page.locator('.script-divider');await expect(heading).toHaveCount(1);await expect(heading.locator('.divider-text')).toHaveCSS('text-align','center');await expect(heading).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(heading.getByRole('button',{name:'큐 001 직접 송출'})).toContainText('BLACK');
+ const heading=page.locator('.script-divider');await expect(heading).toHaveCount(1);await expect(heading.locator('.divider-text')).toHaveCSS('text-align','center');await expect(heading).toHaveCSS('padding-top','6px');await expect(heading.locator('.divider-rule>span')).toHaveCount(2);await expect(heading.locator('.divider-rule>span').first()).toHaveCSS('height','1px');await expect(heading).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(heading.getByRole('button',{name:'큐 001 직접 송출'})).toContainText('BLACK');
  await go(page).click();await go(page).click();await go(page).click();const next=page.locator('.cue-group.next');await expect(next.locator('[data-cue-status=NEXT]')).toHaveCount(2);
  await go(page).click();const live=page.locator('.cue-group.live');await expect(live.locator('[data-cue-status=LIVE]')).toHaveCount(2);await expect(live).toContainText('우리의 길을 찾아가');await expect(page.locator('.live-label')).toContainText('004 / 10');await expect(live.getByRole('button',{name:'큐 004 직접 송출'})).toHaveCount(1);
  await go(page).click();await expect(page.locator('.live-label')).toContainText('005 / 10');
@@ -138,11 +138,11 @@ test('explicit arrow navigation follows drama even with legacy disabled FOLLOW p
 });
 
 test('E records active cue and READ without altering playback, ignores repeat and text input, persists notes',async({page})=>{
- await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await go(page).click();await page.keyboard.press('e');await expect(page.locator('#block-b1 .error-mark')).toContainText('1회');await expect(page.locator('.live-label')).toContainText('001 / 9');
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await go(page).click();await page.keyboard.press('e');await expect(page.locator('#block-b1 .error-mark')).toHaveText('1');await expect(page.locator('#block-b1 .error-mark')).toHaveAttribute('aria-label','리허설 오류 기록 1회');await expect(page.locator('#block-b1 .error-mark svg')).toHaveCount(1);await expect(page.locator('.live-label')).toContainText('001 / 9');
  const memo=page.getByRole('textbox',{name:'오류 메모'});await expect(memo).toBeFocused();await memo.fill('장소 표시 지연');await memo.press('Enter');await expect(page.getByRole('dialog',{name:'오류 메모'})).toHaveCount(0);
- await page.keyboard.down('e');await page.keyboard.down('e');await page.keyboard.up('e');await expect(page.locator('#block-b1 .error-mark')).toContainText('2회');await memo.press('Escape');await page.keyboard.press('Control+z');await expect(page.locator('#block-b1 .error-mark')).toContainText('1회');
- await page.keyboard.press('ArrowRight');await expect(page.locator('#block-b2')).toHaveClass(/reading-hold/);await page.keyboard.press('e');await expect(page.locator('#block-b2 .error-mark')).toContainText('1회');await expect(page.locator('.program-frame .caption-cell')).toHaveCount(0);await expect(memo).toBeFocused();await memo.fill('내레이션 확인');await memo.press('Enter');
- await page.getByRole('textbox',{name:'대사 · 가사 검색'}).fill('e');await page.keyboard.press('e');await expect(page.locator('#block-b2 .error-mark')).toContainText('1회');
+ await page.keyboard.down('e');await page.keyboard.down('e');await page.keyboard.up('e');await expect(page.locator('#block-b1 .error-mark')).toHaveText('2');await memo.press('Escape');await page.keyboard.press('Control+z');await expect(page.locator('#block-b1 .error-mark')).toHaveText('1');
+ await page.keyboard.press('ArrowRight');await expect(page.locator('#block-b2')).toHaveClass(/reading-hold/);await page.keyboard.press('e');await expect(page.locator('#block-b2 .error-mark')).toHaveText('1');await expect(page.locator('.program-frame .caption-cell')).toHaveCount(0);await expect(memo).toBeFocused();await memo.fill('내레이션 확인');await memo.press('Enter');
+ await page.getByRole('textbox',{name:'대사 · 가사 검색'}).fill('e');await page.keyboard.press('e');await expect(page.locator('#block-b2 .error-mark')).toHaveText('1');
  await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();await expect(page.locator('.note-item')).toHaveCount(2);await expect(page.locator('.note-item').first().locator('textarea').last()).toHaveValue('장소 표시 지연');await expect(page.locator('.note-item').last().locator('textarea').last()).toHaveValue('내레이션 확인');await page.locator('.note-item').last().getByRole('checkbox').check();await page.reload();await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();await expect(page.locator('.note-item')).toHaveCount(2);await expect(page.locator('.note-item').last().locator('textarea').last()).toHaveValue('내레이션 확인');await expect(page.locator('.note-item').last().getByRole('checkbox')).toBeChecked();
 });
 
@@ -154,10 +154,10 @@ test('B/E physical keys work on focused buttons, Korean layout and Ctrl aliases;
  await page.keyboard.press('Control+b');await expect(program.locator('.caption-cell')).toHaveCount(1);
  await page.evaluate(()=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB',key:'ㅠ',bubbles:true,cancelable:true})));await expect(program.locator('.caption-cell')).toHaveCount(0);
  await page.keyboard.press('Control+b');await expect(program.locator('.caption-cell')).toHaveCount(1);
- await go(page).focus();await page.evaluate(()=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',key:'ㄷ',bubbles:true,cancelable:true})));await expect(page.locator('#block-b1 .error-mark')).toContainText('1회');await page.getByRole('textbox',{name:'오류 메모'}).press('Escape');
- await page.keyboard.press('Control+e');await expect(page.locator('#block-b1 .error-mark')).toContainText('2회');await page.getByRole('textbox',{name:'오류 메모'}).press('Escape');
+ await go(page).focus();await page.evaluate(()=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',key:'ㄷ',bubbles:true,cancelable:true})));await expect(page.locator('#block-b1 .error-mark')).toHaveText('1');await page.getByRole('textbox',{name:'오류 메모'}).press('Escape');
+ await page.keyboard.press('Control+e');await expect(page.locator('#block-b1 .error-mark')).toHaveText('2');await page.getByRole('textbox',{name:'오류 메모'}).press('Escape');
  await page.keyboard.down('b');await page.keyboard.down('b');await page.keyboard.up('b');await expect(program.locator('.caption-cell')).toHaveCount(0);
- const search=page.getByRole('textbox',{name:'대사 · 가사 검색'});await search.focus();await page.keyboard.press('Control+b');await page.keyboard.press('Control+e');await page.keyboard.press('b');await page.keyboard.press('e');await expect(search).toHaveValue('be');await expect(program.locator('.caption-cell')).toHaveCount(0);await expect(page.locator('#block-b1 .error-mark')).toContainText('2회');
+ const search=page.getByRole('textbox',{name:'대사 · 가사 검색'});await search.focus();await page.keyboard.press('Control+b');await page.keyboard.press('Control+e');await page.keyboard.press('b');await page.keyboard.press('e');await expect(search).toHaveValue('be');await expect(program.locator('.caption-cell')).toHaveCount(0);await expect(page.locator('#block-b1 .error-mark')).toHaveText('2');
  await search.press('Escape');await page.keyboard.press('Control+b');await expect(program.locator('.caption-cell')).toHaveCount(1);await expect(page.locator('.live-label')).toContainText('001 / 9');
 });
 
@@ -353,9 +353,9 @@ test('quick E memo appends repeated reasons, protects typing and preserves curre
  await memo.fill('첫 오류');await memo.press('Shift+Enter');await memo.press('b');await memo.press('e');await memo.press('Space');await memo.press('Enter');
  await expect(page.getByRole('dialog',{name:'오류 메모'})).toHaveCount(0);
  await expect(page.locator('.live-label')).toContainText('001 / 9');
- await expect(page.locator('#block-b1 .error-mark')).toContainText('1회');
+ await expect(page.locator('#block-b1 .error-mark')).toHaveText('1');
  await page.keyboard.press('e');await expect(memo).toBeFocused();await memo.fill('두 번째 오류');await page.getByRole('button',{name:'저장 · Enter'}).click();
- await expect(page.locator('#block-b1 .error-mark')).toContainText('2회');
+ await expect(page.locator('#block-b1 .error-mark')).toHaveText('2');
  await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();
  await expect(page.locator('.note-item')).toHaveCount(1);
  await expect(page.locator('.note-item textarea').last()).toHaveValue('첫 오류\nbe\n두 번째 오류');
@@ -905,7 +905,7 @@ test('performance reader and scene scrollbars reveal without layout shifts or pl
  for(const panel of [reader,scenes]){
   await page.locator('.focus-output').hover();await expect.poll(()=>thumb(panel)).toBe('rgba(0, 0, 0, 0)');
   const bounds=await panel.evaluate(el=>({w:el.clientWidth,h:el.clientHeight,scrollHeight:el.scrollHeight}));
-  await panel.hover();await expect.poll(()=>thumb(panel)).toBe('rgb(115, 123, 137)');
+  await panel.hover({position:{x:15,y:15}});await expect.poll(()=>panel.evaluate(el=>el.matches(':hover'))).toBe(true);await expect.poll(()=>panel.evaluate(el=>getComputedStyle(el).getPropertyValue('--performance-scroll-thumb').trim())).toBe('#737b89');await expect.poll(()=>thumb(panel)).toBe('rgb(115, 123, 137)');
   expect(await panel.evaluate(el=>({w:el.clientWidth,h:el.clientHeight,scrollHeight:el.scrollHeight}))).toEqual(bounds);
  }
  await reader.hover();await reader.evaluate(el=>{el.scrollTop=0});await page.mouse.wheel(0,400);await expect.poll(()=>reader.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);

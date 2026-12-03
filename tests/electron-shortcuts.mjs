@@ -20,7 +20,7 @@ try{
   },{keyCode,modifiers});
  };
  const captionCount=async(count)=>page.waitForFunction(n=>document.querySelectorAll('.program-frame .caption-cell').length===n,count);
- const markCount=async(n)=>page.waitForFunction(n=>document.querySelector('#block-b1 .error-mark')?.textContent.includes(n+'회'),n);
+ const markCount=async(n)=>page.waitForFunction(n=>document.querySelector('#block-b1 .error-mark')?.textContent.trim()===String(n),n);
  await page.evaluate(()=>document.activeElement?.blur());await page.keyboard.press('Space');await captionCount(1);
  await page.getByRole('button',{name:'다음 대본 단계',exact:true}).focus();await nativeKey('B');await captionCount(0);
  await nativeKey('B',['control']);await captionCount(1);
@@ -36,7 +36,7 @@ try{
  // Synchronize after the input events before asserting that no command ran.
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  assert.equal(await page.locator('.program-frame .caption-cell').count(),1);
- assert.match(await page.locator('#block-b1 .error-mark').innerText(),/2회/);
+ assert.equal((await page.locator('#block-b1 .error-mark').innerText()).trim(),'2');
  assert.match(await page.locator('.live-label').innerText(),/001 \/ 9/);
  // A single-display performance uses the operator PROGRAM, not a covering audience window.
  const count=await app.evaluate(({screen})=>screen.getAllDisplays().length);
