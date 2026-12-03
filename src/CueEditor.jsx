@@ -7,6 +7,7 @@ import {editableCueAnchors,editCount} from './cue-editor.mjs';
 import {categories,categoryOf,categoryLabels,defaultImage,effectiveFrame,setOperatorCue} from './universal-cue.mjs';
 import {loadCueImage} from './CueImage.jsx';
 import OperatorCaption from './OperatorCaption.jsx';
+import CueTextDiff from './CueTextDiff.jsx';
 import {cueWidths,validWidths} from './caption-widths.mjs';
 import {effectiveStyle} from './caption-style.mjs';
 
@@ -74,6 +75,7 @@ export default function CueEditor({confirmSource=false,guard,deck,frameId,settin
  {category==='image'&&<ImageCueFields image={image} onChange={setImage} disabled={busy||checking} onBusy={setUploading}/>}
  {category==='black'&&<small className="muted">관객에게 검정 화면만 송출합니다.</small>}
  <div className="cue-editor-preview"><div><small>현재 송출</small><OperatorCaption view={originalView} exact scale={settings.style.scale} font={settings.style.font} ratios={cueWidths(widths,originalView)} typography={effectiveStyle(settings,frame)}/></div><div><small>수정 후 송출</small><OperatorCaption view={preview} exact scale={settings.style.scale} font={settings.style.font} ratios={ratios} typography={effectiveStyle(settings,preview)}/></div></div>
+ <CueTextDiff before={originalView} after={preview}/>
  <details className="cue-editor-advanced" open={confirmSource||undefined}><summary>고급 설정 · 대본 연결</summary>
  {canMove?<><label>송출 위치 · 연결할 첫 대본 카드<select value={start} disabled={disabled} onChange={e=>{setStart(e.target.value);setCount(1)}}>{anchors.map(b=><option key={b.id} value={b.id}>{positions.get(b.id)+1} · {b.actor} · {b.text.slice(0,110)}</option>)}</select></label>{(isLyric||(frame.kind==='black'&&limit>1))&&<label>연결할 연속 카드 수<select disabled={disabled} value={count} onChange={e=>setCount(Number(e.target.value))}>{Array.from({length:limit},(_,i)=><option key={i} value={i+1}>{i+1}개</option>)}</select></label>}<div className="cue-editor-source">{consecutive.slice(0,count).map(b=><div key={b.id}>{b.text}</div>)}</div><small className="muted">같은 장면·넘버의 비어 있는 연속 카드만 연결할 수 있습니다.</small></>:<small className="muted">카테고리 변경 및 추가 큐는 기존 연결 위치를 유지합니다.</small>}
  <label>송출 기준<input value={trigger} disabled={disabled} onChange={e=>setTrigger(e.target.value)}/></label></details>

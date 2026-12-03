@@ -1,12 +1,15 @@
-import React,{useState} from 'react';
+import React,{useLayoutEffect,useRef,useState} from 'react';
 import {NOTE_LABELS,elapsed,repeatCount,exportNotes} from './rehearsal.mjs';
 function download(text){const url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='cue-deck-rehearsal-notes.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-export default function RehearsalNotes({r,deck,active,onJump,onClose,canStart,onEdit,canEdit}){
- const [session,setSession]=useState(r.sessionId||'all'),[kind,setKind]=useState('all'),[actor,setActor]=useState('all'),[scene,setScene]=useState('all'),[status,setStatus]=useState('all'),[copyStatus,setCopyStatus]=useState('');
+export default function RehearsalNotes({r,deck,active,onJump,onClose,canStart,onEdit,canEdit,returnState}){
+ const [session,setSession]=useState(returnState?.session??(r.sessionId||'all')),[kind,setKind]=useState(returnState?.kind??'all'),[actor,setActor]=useState(returnState?.actor??'all'),[scene,setScene]=useState(returnState?.scene??'all'),[status,setStatus]=useState(returnState?.status??'all'),[copyStatus,setCopyStatus]=useState('');
+ const listRef=useRef(null),[selectedNote,setSelectedNote]=useState(returnState?.selectedNote??null);
  const all=r.log.notes.filter(n=>n.productionId===deck.productionId);
  const sessions=r.log.sessions.filter(s=>s.productionId===deck.productionId);
  const actors=[...new Set(all.flatMap(n=>n.actors))],scenes=[...new Set(all.map(n=>n.scene))];
- const [filtersOpen,setFiltersOpen]=useState(false);
+ const [filtersOpen,setFiltersOpen]=useState(returnState?.filtersOpen??false);
+ useLayoutEffect(()=>{if(!returnState||!listRef.current)return;const list=listRef.current;for(const article of list.querySelectorAll('[data-note-id]'))if(returnState.expanded?.includes(article.dataset.noteId)){const details=article.querySelector('details');if(details)details.open=true}list.scrollTop=returnState.scrollTop??0},[]);
+ const editNote=n=>{const list=listRef.current;onEdit(n.cueId,{session,kind,actor,scene,status,filtersOpen,selectedNote:n.id,scrollTop:list?.scrollTop??0,expanded:[...list?.querySelectorAll('[data-note-id]:has(details[open])')??[]].map(el=>el.dataset.noteId)})};
  const scoped=all.filter(n=>(session==='all'||n.sessionId===session)&&(kind==='all'||n.kind===kind)&&(actor==='all'||n.actors.includes(actor))&&(scene==='all'||n.scene===scene));
  const counts={all:scoped.length,open:scoped.filter(n=>!n.resolved).length,done:scoped.filter(n=>n.resolved).length};
  const notes=scoped.filter(n=>status==='all'||(status==='done')===n.resolved);
@@ -22,9 +25,9 @@ export default function RehearsalNotes({r,deck,active,onJump,onClose,canStart,on
  <div className="notes-scope-line"><span>{session==='all'?'전체 회차':session===r.sessionId?'현재 회차':'선택한 회차'}{kind!=='all'?' · '+NOTE_LABELS[kind]:''}{actor!=='all'?' · '+actor:''}{scene!=='all'?' · '+scene:''}</span>{activeFilters>0&&<button type="button" className="notes-filter-reset" onClick={resetFilters}>필터 초기화</button>}<span className="notes-result-count" role="status">{notes.length}건 · {count}회</span></div>
  {filtersOpen&&<div id="notes-advanced-filters" className="note-filters notes-advanced-filters">{filter('회차',session,setSession,sessions.map(s=>[s.id,new Date(s.startedAt).toLocaleString('ko-KR')+' · '+s.revision]))}{filter('유형',kind,setKind,Object.entries(NOTE_LABELS))}{filter('배우',actor,setActor,actors.map(a=>[a,a]))}{filter('장면',scene,setScene,scenes.map(s=>[s,s]))}</div>}
  <div className="rehearsal-actions"><button disabled={!notes.length} onClick={()=>download(exportNotes(notes,sessions))}>CSV 내보내기</button><button disabled={!notes.length} onClick={async()=>{try{await navigator.clipboard.writeText(notes.map(n=>[NOTE_LABELS[n.kind],n.scene,n.actors.join(' / '),n.original,n.actual,n.memo,n.resolved?'확인 완료':'미해결'].join(' | ')).join('\n'));setCopyStatus('복사 완료')}catch{setCopyStatus('복사 실패 · CSV를 이용하세요')}}}>텍스트 복사</button><span role="status">{copyStatus}</span></div>
- <div className="note-list">{notes.length?notes.map(n=><article className="note-item" key={n.id}>
+ <div className="note-list" ref={listRef}>{notes.length?notes.map(n=><article className={'note-item'+(selectedNote===n.id?' note-returned':'')} data-note-id={n.id} key={n.id}>
  <div className="note-meta"><b>⚑ {NOTE_LABELS[n.kind]}</b><span>{n.scene} · {n.actors.join(' / ')} · {n.revision}</span><span>{n.events.length}회 · 동일 버전 누적 {repeatCount(r.log,n)}회</span></div>
- <div className="note-meta"><span>{n.cueNumber?'CUE '+String(n.cueNumber).padStart(3,'0'):'READ'} · {elapsed(n.events[0].elapsedMs)}</span><button disabled={n.active!==active||!deck.blocks.some(b=>b.id===n.blockId)} onClick={()=>onJump(n.blockId,n.cueId)}>원본 위치</button><button disabled={!canEdit||n.active!==active||!deck.frames.some(f=>f.id===n.cueId)} onClick={()=>onEdit(n.cueId)}>큐 수정</button></div>
+ <div className="note-meta"><span>{n.cueNumber?'CUE '+String(n.cueNumber).padStart(3,'0'):'READ'} · {elapsed(n.events[0].elapsedMs)}</span><button disabled={n.active!==active||!deck.blocks.some(b=>b.id===n.blockId)} onClick={()=>onJump(n.blockId,n.cueId)}>원본 위치</button><button disabled={!canEdit||n.active!==active||!deck.frames.some(f=>f.id===n.cueId)} onClick={()=>{setSelectedNote(n.id);editNote(n)}}>큐 수정</button></div>
  <div className="note-original">{n.source.map(b=><div key={b.id}><small>{b.actor}</small>{b.cells?<div className="review-cells" style={{gridTemplateColumns:'repeat('+b.cells.length+', minmax(0,1fr))'}}>{b.cells.map((c,i)=><span key={i}>{c||'빈 칸'}</span>)}</div>:<div>{b.text}</div>}</div>)}</div>
  <details className="note-secondary-fields"><summary>상세 · 실제 발화</summary><label>오류 상세 (배우·줄 지정)<input key={n.id+'detail'} defaultValue={n.detail} onBlur={e=>r.edit(n.id,{detail:e.target.value})} placeholder="예: 두 번째 줄, 코러스"/></label>
  <label>실제 발화<textarea key={n.id+'actual'} defaultValue={n.actual} onBlur={e=>r.edit(n.id,{actual:e.target.value})} rows={2}/></label></details>

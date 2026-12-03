@@ -488,7 +488,7 @@ test('search then click any dialogue: exact reader, BLACK, rebased preview and a
  await go(page).click();await expect(page.locator('.live-label')).toContainText('002 / 9');
 });
 
-test('right monitor forecasts the actual next arrow even when canonical preview is a lyric',async({page})=>{
+test('right arrow button forecasts the actual next arrow even when canonical preview is a lyric',async({page})=>{
  const {demo}=await import('../../src/demo.mjs');const d=structuredClone(demo);
  d.productionId='arrow-hint-fixture';d.title='다음 BLACK 우측 표시 검증';
  d.blocks.splice(4,0,{id:'next-drama',sceneId:'s1',kind:'dialogue',actor:'A',text:'가사 중간 드라마'},{id:'next-nar',sceneId:'s1',kind:'nar',actor:'NAR',text:'가사 중간 NAR'});
@@ -496,7 +496,7 @@ test('right monitor forecasts the actual next arrow even when canonical preview 
  await page.getByLabel('공연 데이터 파일').setInputFiles({name:'arrow-hint.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(d))});
  await page.locator('.version').filter({hasText:d.title}).getByRole('button',{name:'활성화'}).click();
  await expect(page.locator('.brand')).toContainText(d.title);await page.getByRole('button',{name:'닫기',exact:true}).click();
- const hint=page.locator('.monitors .arrow-output-hint'),preview=page.locator('.monitors .preview-frame'),program=page.locator('.monitors .program-frame');
+ const hint=page.locator('.transport .arrow-output-hint'),preview=page.locator('.monitors .preview-frame'),program=page.locator('.monitors .program-frame');
  await expect(hint).toHaveAttribute('data-kind','place');
  await page.locator('#block-b4 .block-text').click();await expect(program).toHaveAttribute('data-kind','solo');
  await expect(preview).toHaveAttribute('data-kind','overlap');await expect(hint).toContainText('BLACK · 드라마');
@@ -813,3 +813,6 @@ test('notes status tabs show counts, preserve advanced filters and source memo',
  await tabs.getByRole('button',{name:'전체 2',exact:true}).click();await toggle.click();await expect(page.getByLabel('회차',{exact:true})).toBeVisible();await page.getByLabel('유형',{exact:true}).selectOption('place');await toggle.click();await expect(list.locator('.note-item')).toHaveCount(1);
  await page.getByRole('button',{name:'필터 초기화',exact:true}).click();await expect(list.locator('.note-item')).toHaveCount(2);await expect(tabs.getByRole('button',{name:'미해결 1',exact:true})).toBeVisible();
 });
+
+test('quick memo presets append text, keep focus and do not advance playback',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.keyboard.press('ArrowRight');await page.keyboard.press('e');const memo=page.getByRole('textbox',{name:'오류 메모'}),group=page.getByRole('group',{name:'빠른 오류 메모'});await group.getByRole('button',{name:'가사 누락',exact:true}).click();await group.getByRole('button',{name:'송출 지연',exact:true}).click();await expect(memo).toHaveValue('가사 누락 / 송출 지연');await expect(memo).toBeFocused();await expect(page.locator('.live-label')).toContainText('001 / 9');await memo.press('Enter');await expect(page.getByRole('dialog',{name:'오류 메모'})).toHaveCount(0)});
+test('error note cue edit returns to selected filter and record',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.locator('#block-b4 .block-text').click();await page.keyboard.press('e');const memo=page.getByRole('textbox',{name:'오류 메모'});await memo.fill('검수 위치 유지');await memo.press('Enter');await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();await page.getByRole('group',{name:'오류 기록 상태'}).getByRole('button',{name:'미해결 1',exact:true}).click();await page.getByRole('button',{name:'상세 필터',exact:true}).click();await page.locator('.note-item').getByRole('button',{name:'큐 수정',exact:true}).click();await expect(page.getByRole('dialog',{name:'자막 편집'})).toBeVisible();await page.getByRole('dialog',{name:'자막 편집'}).getByRole('button',{name:'취소',exact:true}).click();await expect(page.getByRole('group',{name:'오류 기록 상태'}).getByRole('button',{name:'미해결 1',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('button',{name:'상세 필터',exact:true})).toHaveAttribute('aria-expanded','true');await expect(page.locator('.note-item.note-returned')).toContainText('CUE 003')});
