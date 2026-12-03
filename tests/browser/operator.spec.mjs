@@ -783,7 +783,7 @@ test('script settings contain only reader and spotlight controls; notes remain d
 test('anchored reader settings resize real cards without modal or changing playback',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  await page.locator('#block-b4 .block-text').click();
- const progress=page.locator('.live-label'),before=await progress.innerText();
+ const progress=page.locator('.live-label'),before=await progress.textContent();
  const trigger=page.getByRole('button',{name:'대본 설정',exact:true}),card=page.locator('#block-b4'),height=await card.evaluate(el=>el.getBoundingClientRect().height);
  await trigger.click();const pop=page.getByRole('dialog',{name:'운영 설정'});
  await expect(pop).toBeVisible();await expect(pop).toHaveAttribute('aria-modal','false');await expect(page.locator('.overlay')).toHaveCount(0);await expect(trigger).toHaveAttribute('aria-expanded','true');
