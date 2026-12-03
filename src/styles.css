@@ -373,3 +373,12 @@
 
 /* Compact monitor settings: reuse the anchored operator popover, not a new toolbar row. */
 .console .monitors .monitor-settings-trigger{width:26px;min-width:26px;height:24px;margin-left:4px;vertical-align:middle;padding:3px}.console #monitor-settings-popover .monitor-reading-tools{gap:10px;align-items:center}.console #monitor-settings-popover .monitor-mode-toggle,.console #monitor-settings-popover .monitor-reading-size{background:#191b20}.console #monitor-settings-popover .monitor-reading-tools button{min-height:28px}
+
+/* Performance reader: keep the numbered send action as the sole LIVE/NEXT label.
+   Preserve original metadata in general mode for source and cue verification. */
+.console.performance-focus .script .cue-group-header>.cue-group-title,
+.console.performance-focus .script .cue-group-header>.cue-group-count,
+.console.performance-focus .script .cue-group-extra>.cue-group-title,
+.console.performance-focus .script .cue-group .group-member.lyric .block-kind,
+.console.performance-focus .script .cue-tag.cue-solo .cue-kind-text{display:none}
+.console.performance-focus .script .cue-group-header{padding-block:2px 4px}

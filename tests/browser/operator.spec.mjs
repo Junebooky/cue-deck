@@ -828,3 +828,21 @@ test('monitor settings close on outside click and Escape without sending a cue',
  await page.locator('.brand').click();await expect(popover).toHaveCount(0);await trigger.click();await page.keyboard.press('Escape');await expect(popover).toHaveCount(0);await expect(program).toHaveAttribute('data-kind','opening');
  await page.keyboard.press('ArrowRight');await expect(program).not.toHaveAttribute('data-kind','opening');
 });
+
+test('performance reader removes duplicate group metadata but retains cue status, source and general-mode verification',async({page})=>{
+ const {demo}=await import('../../src/demo.mjs');const d=structuredClone(demo);d.blocks.splice(4,0,{...d.blocks[3],id:'second-line',text:'우리의 길을 찾아가'});d.blocks[3].text='새로운 하루를 열어';d.frames[2].sourceBlockIds=['b4','second-line'];
+ await page.setViewportSize({width:1440,height:900});
+ await page.addInitScript(deck=>{
+  let s={revision:1,deck,state:{index:2,blackout:false,sequence:1},active:'demo',versions:[{id:'demo',title:deck.title,revision:deck.revision,count:deck.frames.length}],output:{open:false,ready:false}};
+  window.playbackCalls=0;
+  window.deckAPI={state:async()=>s,onState:()=>()=>{},displays:async()=>[{id:1,operator:false,label:'External',width:1920,height:1080,x:1920,y:0}],start:async()=>{s={...s,revision:s.revision+1,output:{open:true,ready:true}};return s},command:async()=>{window.playbackCalls++;return s}};
+ },d);
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ const group=page.locator('.cue-group.live'),tag=group.getByRole('button',{name:'큐 003 직접 송출'});
+ await expect(group.locator('.cue-group-count')).toBeVisible();await expect(group.locator('.cue-group-header>.cue-group-title')).toBeVisible();
+ await page.getByRole('button',{name:'▶ 공연 시작'}).click();await page.getByRole('button',{name:'공연 시작 · 오프닝'}).click();
+ await expect(page.locator('.console')).toHaveClass(/performance-focus/);await expect(group.locator('.cue-group-count')).toBeHidden();await expect(group.locator('.cue-group-header>.cue-group-title')).toBeHidden();await expect(tag).toBeVisible();await expect(tag.locator('.cue-number')).toHaveText('003');await expect(tag.locator('.cue-state')).toHaveText('LIVE');await expect(tag.locator('.cue-kind-text')).toBeHidden();
+ await expect(group.locator('.group-member.lyric .block-kind').first()).toBeHidden();await expect(group.locator('.actor-label').first()).toBeVisible();await expect(group.locator('.block-text')).toHaveText(['새로운 하루를 열어','우리의 길을 찾아가']);await expect(page.locator('.program-frame .caption-cell')).toHaveText(['새로운 하루를 열어','우리의 길을 찾아가']);
+ await expect(page.locator('#block-b5 .cue-tag .cue-kind-text')).toHaveText('DUET');await expect(page.locator('#block-b5 .cue-tag .cue-kind-text')).toBeVisible();
+ await page.getByRole('button',{name:'일반 모드',exact:true}).click();await expect(group.locator('.cue-group-count')).toBeVisible();await expect(group.locator('.cue-group-header>.cue-group-title')).toBeVisible();await expect(tag.locator('.cue-kind-text')).toBeVisible();expect(await page.evaluate(()=>window.playbackCalls)).toBe(0);
+});
