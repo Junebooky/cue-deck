@@ -1,0 +1,4 @@
+import React from 'react';
+export default function ListSearchField({value,onChange,label,placeholder=label,disabled=false}){
+ return <div className="history-search-input list-search-field"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input type="search" aria-label={label} placeholder={placeholder} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}/>{value&&<button type="button" aria-label={label+' 지우기'} title="검색어 지우기" disabled={disabled} onClick={()=>onChange('')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>}</div>
+}
