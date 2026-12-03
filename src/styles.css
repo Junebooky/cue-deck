@@ -326,7 +326,7 @@
 .transport .transport-opening{display:grid;place-items:center;flex:0 0 46px;padding:6px;color:#b6c0cf}
 .transport .transport-navigation{display:flex;flex:1;min-width:0;gap:6px}
 .transport .transport-navigation>button{display:grid;place-items:center;flex:1;min-width:0;padding:5px 12px;border-radius:7px}
-.transport .transport-black{display:flex;align-items:center;justify-content:center;gap:7px;flex:0 0 114px;background:#0c0d10;border-color:#69717d;font-weight:700;font-variant-numeric:tabular-nums;padding-inline:8px}.transport .transport-black>svg{flex-shrink:0}
+.transport .transport-black{display:flex;align-items:center;justify-content:center;gap:7px;flex:0 0 114px;min-width:114px;max-width:114px;font-size:13px;background:#0c0d10;border-color:#69717d;font-weight:700;font-variant-numeric:tabular-nums;padding-inline:8px}.transport .transport-black>svg{flex-shrink:0}
 .transport .transport-black:hover:not(:disabled){background:#23262d;border-color:#a4adba}
 .transport .transport-black[data-action=restore]{background:#304560;border-color:#81a7e0;color:#e0ebff}
 .transport .transport-black[data-action=restore]:hover:not(:disabled){background:#3b5474;border-color:#a8c6f3}
@@ -396,4 +396,19 @@
  .console:not(.performance-focus) .script-scroll .cue-group:is(:hover,:focus-within)>.cue-group-header .cue-edit-icon,
  .console:not(.performance-focus) .script-scroll :is(.block,.cue-group-header,.cue-group-extra,.opening-script-card):is(:hover,:focus-within) :is(.cue-edit-icon,.insert-plus),
  .console:not(.performance-focus) .script-scroll :is(.cue-edit-icon,.insert-plus):is(:hover,:focus-visible,[aria-expanded=true]){opacity:1}
+}
+
+/* Compact performance scrollbars: preserve the native scrolling gutter and hit target.
+   Never hide overflow or change the monitor / general-mode scrollbar. */
+.console.performance-focus :is(.script-scroll,.scenes)::-webkit-scrollbar{width:4px;height:4px}
+.console.performance-focus :is(.script-scroll,.scenes)::-webkit-scrollbar-track{background:transparent}
+.console.performance-focus :is(.script-scroll,.scenes)::-webkit-scrollbar-thumb{background:#737b89;border-radius:6px}
+@media (hover:hover) and (pointer:fine) and (forced-colors:none){
+ .console.performance-focus :is(.script-scroll,.scenes):not(:hover):not(:focus-within)::-webkit-scrollbar-thumb{background:transparent}
+}
+@supports not selector(::-webkit-scrollbar){
+ .console.performance-focus :is(.script-scroll,.scenes){scrollbar-width:thin;scrollbar-color:#737b89 transparent}
+ @media (hover:hover) and (pointer:fine) and (forced-colors:none){
+  .console.performance-focus :is(.script-scroll,.scenes):not(:hover):not(:focus-within){scrollbar-color:transparent transparent}
+ }
 }

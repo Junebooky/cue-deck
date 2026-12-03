@@ -885,3 +885,30 @@ test('focus reader retains READ BLACK status only during a dialogue hold',async(
  },demo);await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.getByRole('button',{name:'▶ 공연 시작'}).click();await page.getByRole('button',{name:'공연 시작 · 오프닝'}).click();
  await expect(page.locator('.reader-status')).toHaveCount(0);await page.locator('#block-b2 .block-text').click();await expect(page.locator('.reader-status')).toHaveText('드라마 / NAR 읽는 중 · 관객 BLACK');await expect(page.locator('.reader-status')).toBeVisible();await expect(page.locator('.reader-next-hint')).toHaveCount(0);await page.keyboard.press('ArrowRight');await expect(page.locator('.reader-status')).toHaveCount(0);
 });
+
+test('performance reader and scene scrollbars reveal without layout shifts or playback',async({page})=>{
+ const {demo}=await import('../../src/demo.mjs');await page.setViewportSize({width:1280,height:720});
+ await page.addInitScript(deck=>{
+ let s={revision:1,deck,state:{index:0,blackout:false,sequence:1},active:'demo',versions:[{id:'demo',title:deck.title,revision:deck.revision,count:deck.frames.length}],output:{open:false,ready:false}};
+ window.playbackCalls=0;
+ window.deckAPI={state:async()=>s,onState:()=>()=>{},displays:async()=>[{id:1,operator:false,label:'External',width:1920,height:1080,x:1920,y:0}],start:async()=>{s={...s,revision:s.revision+1,output:{open:true,ready:true}};return s},command:async()=>{window.playbackCalls++;return s}};
+ },demo);
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ const reader=page.locator('.script-scroll'),scenes=page.locator('.scenes'),monitors=page.locator('.monitors');
+ const thumb=el=>el.evaluate(node=>getComputedStyle(node,'::-webkit-scrollbar-thumb').backgroundColor);
+ const width=el=>el.evaluate(node=>getComputedStyle(node,'::-webkit-scrollbar').width);
+ await expect.poll(()=>width(reader)).toBe('7px');await expect.poll(()=>width(scenes)).toBe('7px');
+ await page.getByRole('button',{name:'▶ 공연 시작'}).click();await page.getByRole('button',{name:'공연 시작 · 오프닝'}).click();
+ await expect(page.locator('.console')).toHaveClass(/performance-focus/);await page.getByRole('button',{name:'장면 패널'}).click();
+ await expect(scenes).toBeVisible();await page.locator('.focus-output').hover();await page.evaluate(()=>document.activeElement?.blur());
+ await expect.poll(()=>width(reader)).toBe('4px');await expect.poll(()=>width(scenes)).toBe('4px');await expect.poll(()=>width(monitors)).toBe('7px');
+ for(const panel of [reader,scenes]){
+  await page.locator('.focus-output').hover();await expect.poll(()=>thumb(panel)).toBe('rgba(0, 0, 0, 0)');
+  const bounds=await panel.evaluate(el=>({w:el.clientWidth,h:el.clientHeight,scrollHeight:el.scrollHeight}));
+  await panel.hover();await expect.poll(()=>thumb(panel)).toBe('rgb(115, 123, 137)');
+  expect(await panel.evaluate(el=>({w:el.clientWidth,h:el.clientHeight,scrollHeight:el.scrollHeight}))).toEqual(bounds);
+ }
+ await reader.hover();await reader.evaluate(el=>{el.scrollTop=0});await page.mouse.wheel(0,400);await expect.poll(()=>reader.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+ expect(await page.evaluate(()=>window.playbackCalls)).toBe(0);await expect(page.locator('.live-label')).toContainText('001 / 9');
+ await page.getByRole('button',{name:'더보기',exact:true}).click();await page.getByRole('button',{name:'일반 모드',exact:true}).click();await expect.poll(()=>width(reader)).toBe('7px');
+});
