@@ -17,8 +17,10 @@ test('direct card click sends immediately and resumes sequential preview, black 
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  await page.locator('#block-b5 .block-text').click();await expect(page.locator('.live-label')).toContainText('004 / 9');await expect(page.locator('.preview-label')).toContainText('005');await expect(page.getByRole('dialog')).toHaveCount(0);
  await expect(page.locator('.monitors .monitor-caption').first().locator('.caption-cell')).toHaveCount(4);
- await page.getByRole('button',{name:'■ BLACK',exact:true}).click();await expect(page.locator('.program-frame .caption-cell')).toHaveCount(0);
- await page.getByRole('button',{name:'■ RESTORE',exact:true}).click();await expect(page.locator('.program-frame .caption-cell')).toHaveCount(4);
+ const black=page.locator('.transport-black'),bounds=await black.boundingBox();await expect(black).toHaveAttribute('data-action','black');
+ await page.getByRole('button',{name:'BLACK',exact:true}).click();await expect(page.locator('.program-frame .caption-cell')).toHaveCount(0);
+ await expect(black).toHaveAttribute('data-action','restore');await page.locator('.brand').hover();await expect(black).toHaveCSS('background-color','rgb(48, 69, 96)');const restoredBounds=await black.boundingBox();expect(restoredBounds).toEqual(bounds);
+ await page.getByRole('button',{name:'RESTORE',exact:true}).click();await expect(page.locator('.program-frame .caption-cell')).toHaveCount(4);await expect(black).toHaveAttribute('data-action','black');
  await go(page).click();await expect(page.locator('.live-label')).toContainText('005 / 9');
 });
 test('panel resizing and reader size persist across reload without FOLLOW toggle',async({page})=>{
@@ -239,7 +241,7 @@ test('performance focus is automatic, gives script more room, preserves output a
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  const reader=page.locator('.script-scroll');const before=await reader.evaluate(el=>({h:el.clientHeight,w:el.clientWidth}));
  await page.getByRole('button',{name:'▶ 공연 시작'}).click();await page.getByRole('button',{name:'공연 시작 · 오프닝'}).click();
- await expect(page.locator('.console')).toHaveClass(/performance-focus/);await expect(page.locator('.top')).toBeHidden();await expect(page.locator('.scenes')).toHaveCount(0);await expect(page.locator('.script-title')).toBeHidden();await expect(page.locator('.focus-output')).toContainText('ON AIR');
+ await expect(page.locator('.console')).toHaveClass(/performance-focus/);await expect(page.locator('.top')).toBeHidden();await expect(page.locator('.scenes')).toHaveCount(0);await expect(page.locator('.script-title')).toBeHidden();await expect(page.locator('.focus-output')).toContainText('ON AIR');await expect(page.locator('.reader-status')).toHaveCount(0);
  await expect.poll(()=>reader.evaluate(el=>el.clientHeight)).toBeGreaterThan(before.h+50);await expect.poll(()=>reader.evaluate(el=>el.clientWidth)).toBeGreaterThan(before.w+100);
  const program=page.locator('.program-frame .caption-cell');await expect(program).toHaveCount(1);const original=await program.allTextContents();
  await page.getByRole('button',{name:'더보기',exact:true}).click();await page.getByRole('button',{name:'일반 모드',exact:true}).click();await expect(page.locator('.top')).toBeVisible();await expect(page.locator('.scenes')).toBeVisible();await page.getByRole('button',{name:'집중 모드',exact:true}).click();await expect(page.locator('.scenes')).toHaveCount(0);
@@ -253,7 +255,7 @@ test('performance focus is automatic, gives script more room, preserves output a
  await search.click({timeout:5000});const searchMenu=page.getByRole('dialog',{name:'검색',exact:true});await expect(searchMenu).toBeVisible();
  await page.keyboard.press('ArrowRight');expect(await page.evaluate(()=>window.playbackCalls)).toBe(0);
  await searchMenu.getByRole('button',{name:'대본 검색',exact:true}).click({timeout:5000});await expect(page.getByRole('textbox',{name:'대사 · 가사 검색'})).toBeFocused();await page.keyboard.press('Escape');await expect(searchMenu).toHaveCount(0);
- await search.click({timeout:5000});await searchMenu.getByRole('button',{name:'넘버 검색',exact:true}).click({timeout:5000});const numberDialog=page.getByRole('dialog',{name:'넘버 검색',exact:true});await expect(numberDialog).toBeVisible();await page.keyboard.press('Escape');await expect(numberDialog).toHaveCount(0);
+ await search.click({timeout:5000});await searchMenu.getByRole('button',{name:'넘버 검색',exact:true}).click({timeout:5000});const numberDialog=page.getByRole('dialog',{name:'넘버 검색',exact:true});await expect(numberDialog).toBeVisible();await expect(numberDialog.getByRole('searchbox')).toBeFocused();await numberDialog.getByRole('searchbox').fill('M01');await page.keyboard.press('Escape');await expect(numberDialog).toHaveCount(0);await expect(page.getByRole('dialog',{name:'공연 종료 확인'})).toHaveCount(0);
  });
  await test.step('overflow menu and viewport bounds',async()=>{
  const header=page.locator('.focus-status'),search=header.getByRole('button',{name:'검색',exact:true}),more=header.getByRole('button',{name:'더보기',exact:true});
@@ -865,4 +867,21 @@ test('performance reader removes duplicate group metadata but retains cue status
  await expect(group.locator('.group-member.lyric .block-kind').first()).toBeHidden();await expect(group.locator('.actor-label').first()).toBeVisible();await expect(group.locator('.block-text')).toHaveText(['새로운 하루를 열어','우리의 길을 찾아가']);await expect(page.locator('.program-frame .caption-cell')).toHaveText(['새로운 하루를 열어','우리의 길을 찾아가']);
  await expect(page.locator('#block-b5 .cue-tag .cue-kind-text')).toHaveText('DUET');await expect(page.locator('#block-b5 .cue-tag .cue-kind-text')).toBeVisible();
  await page.getByRole('button',{name:'더보기',exact:true}).click();await page.getByRole('button',{name:'일반 모드',exact:true}).click();await expect(group.locator('.cue-group-count')).toBeVisible();await expect(group.locator('.cue-group-header>.cue-group-title')).toBeVisible();await expect(tag.locator('.cue-kind-text')).toBeVisible();expect(await page.evaluate(()=>window.playbackCalls)).toBe(0);
+});
+
+test('reader edit and insertion affordances reveal on hover or focus without changing layout or sending',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ const card=page.locator('#block-b4'),edit=card.getByRole('button',{name:'큐 003 수정'}),plus=card.locator('.insert-plus'),progress=page.locator('.live-label');
+ await card.scrollIntoViewIfNeeded();await page.locator('.brand').hover();await expect(edit).toHaveCSS('opacity','0');await expect(plus).toHaveCSS('opacity','0');
+ const before=await card.boundingBox(),current=await progress.textContent();
+ await card.hover();await expect(edit).toHaveCSS('opacity','1');await expect(plus).toHaveCSS('opacity','1');expect(await card.boundingBox()).toEqual(before);
+ await page.locator('.brand').hover();await edit.focus();await expect(edit).toHaveCSS('opacity','1');await edit.press('Enter');await expect(page.getByRole('dialog',{name:'자막 편집'})).toBeVisible();await page.keyboard.press('Escape');await expect(page.getByRole('dialog',{name:'자막 편집'})).toHaveCount(0);
+ await plus.focus();await expect(plus).toHaveCSS('opacity','1');await plus.press('Enter');await expect(page.getByRole('menuitem',{name:'드라마',exact:true})).toBeVisible();await page.keyboard.press('Escape');await expect(page.getByRole('menuitem',{name:'드라마',exact:true})).toHaveCount(0);await expect(progress).toHaveText(current);
+});
+test('focus reader retains READ BLACK status only during a dialogue hold',async({page})=>{
+ const {demo}=await import('../../src/demo.mjs');await page.addInitScript(deck=>{
+ let s={revision:1,deck,state:{index:0,blackout:false,sequence:1},active:'demo',versions:[{id:'demo',title:deck.title,revision:deck.revision,count:deck.frames.length}],output:{open:false,ready:false}};
+ window.deckAPI={state:async()=>s,onState:()=>()=>{},displays:async()=>[{id:1,operator:false,label:'External',width:1920,height:1080,x:1920,y:0}],start:async()=>{s={...s,revision:s.revision+1,output:{open:true,ready:true}};return s},command:async({type,index})=>{s={...s,revision:s.revision+1,state:{...s.state,index:type==='GO'||type==='HOLD'?index:s.state.index,blackout:type==='HOLD'||type==='BLACK'}};return s}};
+ },demo);await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.getByRole('button',{name:'▶ 공연 시작'}).click();await page.getByRole('button',{name:'공연 시작 · 오프닝'}).click();
+ await expect(page.locator('.reader-status')).toHaveCount(0);await page.locator('#block-b2 .block-text').click();await expect(page.locator('.reader-status')).toHaveText('드라마 / NAR 읽는 중 · 관객 BLACK');await expect(page.locator('.reader-status')).toBeVisible();await expect(page.locator('.reader-next-hint')).toHaveCount(0);await page.keyboard.press('ArrowRight');await expect(page.locator('.reader-status')).toHaveCount(0);
 });
