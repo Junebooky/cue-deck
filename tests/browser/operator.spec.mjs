@@ -35,7 +35,7 @@ test('browser rehearsal imports, activates and restores a local JSON revision',a
  const importButton=page.getByRole('button',{name:'공연 데이터 JSON 불러오기'});await expect(importButton).toBeEnabled();
  await page.getByLabel('공연 데이터 파일').setInputFiles({name:'local.cuedeck.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(imported))});
  const version=page.locator('.version').filter({hasText:'로컬 대본 테스트'});await expect(version).toBeVisible();await version.getByRole('button',{name:'활성화'}).click();
- await expect(version.getByRole('button',{name:'사용 중'})).toBeDisabled();await page.getByRole('button',{name:'닫기',exact:true}).click();
+ await expect(version.locator('.version-current')).toHaveText('사용 중');await page.getByRole('button',{name:'닫기',exact:true}).click();
  await expect(page.locator('.brand')).toContainText('로컬 대본 테스트');await page.reload();await expect(page.locator('.brand')).toContainText('로컬 대본 테스트');await expect(page.locator('.live-label')).toContainText('— / 9');
 });
 test('invalid JSON import leaves active revision intact',async({page})=>{
@@ -53,7 +53,7 @@ test('same production update requires review and keeps old version until confirm
  const {demo}=await import('../../src/demo.mjs');const revised=structuredClone(demo);revised.title='수정된 연습 대본';revised.revision='demo-2';revised.blocks[3].text='변경된 가사';revised.frames[2].columns[0].lines[0]='변경된 가사';revised.frames[2].trigger='변경된 가사';
  await page.goto('/');await page.getByRole('button',{name:'대본 관리'}).click();await page.getByLabel('공연 데이터 파일').setInputFiles({name:'new.cuedeck.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(revised))});
  const version=page.locator('.version').filter({hasText:'수정된 연습 대본'});await version.getByRole('button',{name:'활성화'}).click();await expect(page.getByRole('dialog')).toContainText('SCRIPT REVISION REVIEW');await expect(page.locator('.review-list')).toContainText('변경된 가사');await expect(page.getByRole('button',{name:'검토 후 활성화'})).toBeDisabled();await expect(page.locator('.brand')).not.toContainText('수정된 연습 대본');
- await page.getByRole('checkbox',{name:'변경 사항 및 원본 연결을 검토했습니다.'}).check();await page.getByRole('button',{name:'검토 후 활성화'}).click();await expect(page.locator('.brand')).toContainText('수정된 연습 대본');await expect(page.locator('.version').filter({hasText:'수정된 연습 대본'}).getByRole('button',{name:'사용 중'})).toBeDisabled();
+ await page.getByRole('checkbox',{name:'변경 사항 및 원본 연결을 검토했습니다.'}).check();await page.getByRole('button',{name:'검토 후 활성화'}).click();await expect(page.locator('.brand')).toContainText('수정된 연습 대본');await expect(page.locator('.version').filter({hasText:'수정된 연습 대본'}).locator('.version-current')).toHaveText('사용 중');
 });
 
 test('operator captions are readable, independently colored, and source cards have live/next beams',async({page})=>{
@@ -384,7 +384,7 @@ test('visual cue edits save repeatedly in one imported library slot, persist and
  await editor.getByRole('button',{name:'저장',exact:true}).click();await expect(editor).toHaveCount(0);
  await page.getByRole('button',{name:'대본 관리'}).click();
  await expect(page.locator('.version')).toHaveCount(count);
- await expect(page.locator('.version').getByRole('button',{name:'사용 중'})).toHaveCount(1);
+ await expect(page.locator('.version-current')).toHaveCount(1);
  await expect(page.locator('.version').filter({hasText:'단일 작업본 검증'})).toHaveCount(1);
  await expect(page.locator('.version').filter({hasText:'단일 작업본 검증'})).toContainText('original-upload');
  await page.getByRole('button',{name:'닫기',exact:true}).click();
@@ -403,10 +403,10 @@ test('delete inactive version with confirmation, active and demo protected, pers
   await file.setInputFiles({name:'version.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(d))});await expect(page.locator('.version').filter({hasText:title})).toBeVisible();
  }
  const a=page.locator('.version').filter({hasText:'삭제 검증 A'}),b=page.locator('.version').filter({hasText:'삭제 검증 B'});
- await a.getByRole('button',{name:'활성화'}).click();await expect(a.getByRole('button',{name:/삭제$/})).toBeDisabled();
- await b.getByRole('button',{name:/삭제$/}).click();const confirm=page.getByRole('dialog',{name:'대본 삭제 확인'});await confirm.getByRole('button',{name:'취소',exact:true}).click();await expect(b).toBeVisible();
- await b.getByRole('button',{name:/삭제$/}).click();await confirm.getByRole('button',{name:'버전 삭제',exact:true}).click();await expect(b).toHaveCount(0);await expect(a).toBeVisible();
- await page.reload();await page.getByRole('button',{name:'대본 관리'}).click();await expect(b).toHaveCount(0);await expect(a.getByRole('button',{name:'사용 중'})).toBeDisabled();
+ await a.getByRole('button',{name:'활성화'}).click();await expect(a.getByRole('button',{name:/삭제$/})).toHaveCount(0);await expect(a.locator('.version-current')).toHaveText('사용 중');
+ await b.getByRole('button',{name:/더보기$/}).click();await b.getByRole('button',{name:/삭제$/}).click();const confirm=page.getByRole('dialog',{name:'대본 삭제 확인'});await confirm.getByRole('button',{name:'취소',exact:true}).click();await expect(b).toBeVisible();
+ await b.getByRole('button',{name:/더보기$/}).click();await b.getByRole('button',{name:/삭제$/}).click();await confirm.getByRole('button',{name:'버전 삭제',exact:true}).click();await expect(b).toHaveCount(0);await expect(a).toBeVisible();
+ await page.reload();await page.getByRole('button',{name:'대본 관리'}).click();await expect(b).toHaveCount(0);await expect(a.locator('.version-current')).toHaveText('사용 중');
 });
 
 test('history undo redo, title rename, delete and add persist in same slot',async({page})=>{
