@@ -20,3 +20,5 @@
 /* The correction form is short and inline: the actor list must never cover Apply. */
 .ai-correction .actor-picker-menu{position:static;max-height:156px;box-shadow:none;animation:none}.ai-correction .actor-picker-input input{width:100%}
 .studio-resume{display:grid;gap:6px;padding:12px;border:1px solid #414650;border-radius:8px}.studio-resume strong{overflow-wrap:anywhere}.studio-resume small,.studio-save-state{font-size:12px;color:#a7afbc}.studio-save-state[data-state="error"]{color:#df858c}.ai-flow .ai-flow-heading{flex-wrap:wrap}.studio-save-state{margin-left:auto;white-space:nowrap}
+
+.ai-reused{border-bottom:1px solid #343943;padding-bottom:8px}.ai-reused summary{color:#a7afbc;font-size:13px}.ai-flow input[readonly]{color:#a7afbc}

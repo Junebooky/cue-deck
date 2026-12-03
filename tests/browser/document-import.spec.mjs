@@ -112,3 +112,18 @@ test('AI preparation resumes locally after close and reload without restoring fi
  await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toBeDisabled();await dialog.getByLabel('전체 대본과 송출 순서를 확인했습니다.').check();await expect(dialog.getByTestId('studio-save-status')).toHaveText('저장됨');
  await dialog.getByRole('button',{name:'닫기'}).click();await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByRole('button',{name:'이어서 작업'}).click();await expect(dialog.getByLabel('전체 대본과 송출 순서를 확인했습니다.')).not.toBeChecked();await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toBeDisabled();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
 });
+
+test('verified writer rules are reused only for the explicitly selected work and matching new source',async({page})=>{
+ const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ const doc=(name,text)=>({name,mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(zipSync({'word/document.xml':strToU8('<w:document xmlns:w="'+ns+'"><w:body><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>'+text+'</w:t></w:r></w:p></w:body></w:document>')}))});
+ const json=value=>({name:'q.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
+ await page.goto('/');await page.getByRole('button',{name:'대본 가져오기'}).click();const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});
+ async function request(){const [d]=await Promise.all([page.waitForEvent('download',{timeout:8000}),dialog.getByRole('button',{name:'분석 요청 내보내기'}).click()]);return JSON.parse(await readFile(await d.path(),'utf8'))}
+ function questions(r){return {artifactType:'cue-deck-analysis-questions',schemaVersion:1,masterRulesVersion:r.masterRulesVersion,sourceSha256:r.sourceSha256,questions:[{id:'q',pattern:'굵은 글씨',patternId:'bold',prompt:'굵은 글씨는?',exampleRowIds:['b-1'],options:['lyric','dialogue','review']}]}}
+ await dialog.getByLabel('원본 대본 파일').setInputFiles(doc('first.docx','첫 가사'));await dialog.getByRole('button',{name:'AI 대본 제작'}).click();await dialog.getByLabel('작품 이름').fill('규칙 재사용 작품');const r=await request();
+ await dialog.getByLabel('AI 질문 가져오기',{exact:true}).setInputFiles(json(questions(r)));await dialog.getByLabel('굵은 글씨는?').selectOption('lyric');
+ await Promise.all([page.waitForEvent('download',{timeout:8000}),dialog.getByRole('button',{name:'답변 내보내기'}).click()]);await expect(dialog.getByTestId('studio-save-status')).toHaveText('저장됨');await dialog.getByRole('button',{name:'닫기'}).click();
+ await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByLabel('원본 대본 파일').setInputFiles(doc('second.docx','둘째 가사'));page.once('dialog',d=>d.accept());await dialog.getByRole('button',{name:'AI 대본 제작'}).click();await dialog.getByLabel('기존 작품').selectOption('규칙 재사용 작품');
+ const next=await request();expect(next.sourceSha256).not.toBe(r.sourceSha256);expect(next.profileHints[0].kind).toBe('lyric');
+ await dialog.getByLabel('AI 질문 가져오기',{exact:true}).setInputFiles(json(questions(next)));await expect(dialog.locator('.ai-reused summary')).toContainText('기존 규칙 1개');await expect(dialog.getByLabel('굵은 글씨는?')).toBeHidden();await dialog.locator('.ai-reused summary').click();await expect(dialog.getByLabel('굵은 글씨는?')).toHaveValue('lyric');await expect(dialog.getByRole('button',{name:'답변 내보내기'})).toBeEnabled();
+});

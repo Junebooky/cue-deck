@@ -2,6 +2,7 @@ import {buildAnalysisRequest,validateAnalysisResult} from './analysis-protocol.m
 import {validatePackage} from './model.mjs';
 import {buildReaderSteps} from './reader-steps.mjs';
 import {sourceActorPrefix} from './studio-cast.mjs';
+import {patternEvidence} from './studio-patterns.mjs';
 const vocal=a=>a.kind==='lyric',caption=a=>['lyric','place'].includes(a.kind);
 const nonblank=s=>typeof s==='string'&&s.trim().length>0;
 const tableKey=r=>r.tablePath?.length?JSON.stringify([r.tablePath[0].tableId,r.tablePath[0].row]):null;
@@ -34,6 +35,8 @@ export function analysisReviewItems(evidence,confirmed,response){
  const request=buildAnalysisRequest(evidence),validated=validateAnalysisResult(request,confirmed,response);
  const rows=request.rows,byId=new Map(validated.assignments.map(a=>[a.id,a])),rowById=new Map(rows.map(r=>[r.id,r])),issues=[];
  const ask=(id,code,detail,value,extra={})=>issues.push({id,code,detail,signature:JSON.stringify(value),...extra});
+ const evidencePatterns=patternEvidence(request),answerById=new Map(confirmed.answers.map(a=>[a.id,a.kind])),matched=new Map();
+ for(const q of confirmed.questions??[]){if(!q.patternId)continue;const kind=answerById.get(q.id);for(const id of evidencePatterns.get(q.patternId)?.rowIds??[]){const list=matched.get(id)??[];list.push({patternId:q.patternId,kind});matched.set(id,list)}}
  for(const a of validated.assignments){
   const row=rowById.get(a.id);
   if(a.kind==='review'||a.voiceMode==='unresolved')ask('row:'+a.id,'unresolved','문장 유형 또는 가창 방식을 확정하세요.',a,{blocking:true,rowIds:[a.id]});
@@ -44,6 +47,8 @@ export function analysisReviewItems(evidence,confirmed,response){
    const answer=confirmed.answers.find(x=>x.id===q.id)?.kind;
    if(q.exampleRowIds.includes(a.id)&&answer&&answer!=='review'&&a.kind!==answer)ask('answer:'+q.id+':'+a.id,'answer-conflict','사용자 답변과 예시 문단 분류가 일치하지 않습니다.',{q:q.id,answer,a},{blocking:true,rowIds:[a.id]});
   }
+  const expected=matched.get(a.id)??[],kinds=new Set(expected.map(x=>x.kind));
+  if(a.kind!=='review'&&expected.length&&(kinds.size>1||kinds.has('review')||!kinds.has(a.kind)))ask('pattern:'+a.id,'pattern-exception','확정한 작성 규칙과 다른 문장입니다. 예외 여부를 확인하세요.',{expected,a},{rowIds:[a.id]});
   if(row.ocrRequired&&a.kind!=='review')throw Error('OCR 원본 확인 필요');
  }
  if(request.sourceType==='pdf')ask('pdf-order','pdf-order','PDF의 실제 읽기 순서와 원본 누락 여부를 확인하세요.',rows.map(r=>({id:r.id,text:r.text,pageRef:r.pageRef,pdfItems:r.pdfItems})));

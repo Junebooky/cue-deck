@@ -1,8 +1,9 @@
 import {buildAnalysisRequest,validateQuestions,confirmAnalysisAnswers,validateAnalysisResult} from './analysis-protocol.mjs';
 import {analysisReviewItems} from './analysis-compiler.mjs';
 import {retainDecisions} from './analysis-flow.mjs';
+import {cleanProfile,updateProfile} from './studio-patterns.mjs';
 export const STUDIO_DB='cue-deck-studio-v1';
-const KEY='workspace';
+const KEY='workspace',PROFILES='ai-profiles';
 const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const fail=m=>{throw Error(m)};
 // Never restore the final rehearsal approval. Revalidate saved questions, answers,
@@ -27,7 +28,7 @@ export function validateStudioSnapshot(value){
   decisions=retainDecisions(analysisReviewItems(evidence,confirmed,response).issues,s.decisions);
  }
  if(s.stage==='result'&&!confirmed||s.stage==='review'&&!response)fail('저장된 작업 단계 불일치');
- return {schemaVersion:1,evidence,session:{title:s.title,questionFile,answers,confirmed,response,decisions,stage:s.stage,cursor:Number.isSafeInteger(s.cursor)&&s.cursor>=0?s.cursor:0}};
+ return {schemaVersion:1,evidence,session:{title:s.title,profileName:typeof s.profileName==='string'&&s.profileName.length<=100?s.profileName:'',questionFile,answers,confirmed,response,decisions,stage:s.stage,cursor:Number.isSafeInteger(s.cursor)&&s.cursor>=0?s.cursor:0}};
 }
 function validGeneration(record){return record&&Number.isSafeInteger(record.generation)&&record.generation>=1}
 export function recoverStudioRecord(record){
@@ -51,12 +52,12 @@ function openDB(){return new Promise((resolve,reject)=>{
  req.onerror=()=>reject(req.error??Error('제작 저장소 열기 실패'));
  req.onblocked=()=>reject(Error('다른 Cue Deck 창을 닫고 다시 시도하세요.'));
 })}
-async function transaction(mode,action){
+async function transaction(mode,action,key=KEY){
  const db=await openDB();
  try{return await new Promise((resolve,reject)=>{
   const tx=db.transaction('draft',mode),store=tx.objectStore('draft');let value,error;
   tx.oncomplete=()=>resolve(value);tx.onabort=tx.onerror=()=>reject(error??tx.error??Error('제작 작업본 저장 실패'));
-  const read=store.get(KEY);read.onsuccess=()=>{try{value=action(read.result,store)}catch(e){error=e;tx.abort()}};
+  const read=store.get(key);read.onsuccess=()=>{try{value=action(read.result,store)}catch(e){error=e;tx.abort()}};
  })}finally{db.close()}
 }
 // Serialize this renderer's pending writes; optimistic generation protects other tabs.
@@ -76,4 +77,17 @@ export function saveStudioDraft(snapshot,expectedGeneration){return enqueueWrite
 export function createStudioWriter(initialGeneration){
  let generation=initialGeneration;
  return snapshot=>enqueueWrite(snapshot,()=>generation,next=>{generation=next});
+}
+
+export function loadAIProfiles(){return queue.then(()=>transaction('readonly',value=>(Array.isArray(value)?value:[]).map(cleanProfile).filter(Boolean),PROFILES))}
+export function saveAIProfile(request,confirmed,name,prior){
+ const candidate=updateProfile(request,confirmed,name,prior);
+ if(!candidate)return Promise.resolve(null);
+ const operation=queue.then(()=>transaction('readwrite',(value,store)=>{
+  const profiles=(Array.isArray(value)?value:[]).map(cleanProfile).filter(Boolean);
+  const current=profiles.find(p=>p.name===candidate.name);
+  if(prior?.name!==candidate.name&&current||prior?.name===candidate.name&&current?.revision!==prior.revision)fail('작품 규칙이 이미 저장되었거나 변경되었습니다. 작품을 다시 선택하세요.');
+  if(!current&&profiles.length>=100)fail('작품 규칙 저장 한도에 도달했습니다.');
+  const next=[...profiles.filter(p=>p.name!==candidate.name),candidate];store.put(next,PROFILES);return candidate;
+ },PROFILES));queue=operation.catch(()=>{});return operation;
 }

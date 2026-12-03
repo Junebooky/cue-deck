@@ -5,6 +5,8 @@ import {readAnalysisFile,makeReviewRecord,replaceAssignment,correctionDraft,down
 import {buildReaderSteps} from './reader-steps.mjs';
 import {labels} from './script-profile.mjs';
 import {sourceCast} from './studio-cast.mjs';
+import {profileHints,suggestAnswers} from './studio-patterns.mjs';
+import {loadAIProfiles,saveAIProfile} from './studio-storage.mjs';
 import ActorPicker from './ActorPicker.jsx';
 import OperatorCaption from './OperatorCaption.jsx';
 const baseName=s=>s.replace(/\.[^.]+$/,'');
@@ -29,11 +31,14 @@ function Correction({row,assignment,actors,onSave,onCancel}){
 export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,onBack,onExport}){
  const request=useMemo(()=>buildAnalysisRequest(evidence),[evidence]),name=baseName(evidence.source.name);
  const [title,setTitle]=useState(initial?.title??name.slice(0,100)),[questionFile,setQuestionFile]=useState(initial?.questionFile??null),[answers,setAnswers]=useState(initial?.answers??{}),[confirmed,setConfirmed]=useState(initial?.confirmed??null),[response,setResponse]=useState(initial?.response??null),[decisions,setDecisions]=useState(initial?.decisions??[]),[stage,setStage]=useState(initial?.stage??'questions'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[mode,setMode]=useState(''),[editing,setEditing]=useState(null),[cursor,setCursor]=useState(initial?.cursor??0),[final,setFinal]=useState(false);
+ const [profiles,setProfiles]=useState([]),[profilesReady,setProfilesReady]=useState(false),[profileName,setProfileName]=useState(initial?.profileName??''),[profileError,setProfileError]=useState('');
+ useEffect(()=>{let active=true;loadAIProfiles().then(p=>{if(active)setProfiles(p)}).catch(e=>{if(active)setProfileError(e.message)}).finally(()=>{if(active)setProfilesReady(true)});return()=>{active=false}},[]);
+ const selectedProfile=profiles.find(p=>p.name===profileName),hints=useMemo(()=>profileHints(request,selectedProfile),[request,selectedProfile]);
  // Store only committed workflow state, not transient menus or final approval.
- const snapshot=useMemo(()=>({schemaVersion:1,evidence,session:{title,questionFile,answers,confirmed,response,decisions,stage,cursor}}),[evidence,title,questionFile,answers,confirmed,response,decisions,stage,cursor]);
+ const snapshot=useMemo(()=>({schemaVersion:1,evidence,session:{title,profileName,questionFile,answers,confirmed,response,decisions,stage,cursor}}),[evidence,title,profileName,questionFile,answers,confirmed,response,decisions,stage,cursor]);
  useLayoutEffect(()=>{onSnapshot?.(snapshot)},[snapshot,onSnapshot]);
  const token=useRef(0);useEffect(()=>()=>{token.current++},[]);
- const questions=questionFile?.questions??[],rowMap=useMemo(()=>new Map(request.rows.map(r=>[r.id,r])),[request]);
+ const questions=questionFile?.questions??[],suggestions=suggestAnswers(request,questions,selectedProfile),reused=questions.filter(q=>suggestions[q.id]&&suggestions[q.id]===answers[q.id]),fresh=questions.filter(q=>!reused.includes(q)),rowMap=useMemo(()=>new Map(request.rows.map(r=>[r.id,r])),[request]);
  const ready=useMemo(()=>{if(!response||!confirmed)return null;try{
   const analysis=analysisReviewItems(evidence,confirmed,response);
   const kept=retainDecisions(analysis.issues,decisions);
@@ -50,21 +55,31 @@ export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,o
  function resetResult(){setResponse(null);setDecisions([]);setFinal(false);setCursor(0);setEditing(null);setMode('')}
  async function importFile(file,type){const id=++token.current;setBusy(true);setError('');try{
   const value=await readAnalysisFile(file);if(id!==token.current)return;
-  if(type==='questions'){const questions=validateQuestions(request,value);setQuestionFile({...value,questions});setAnswers({});setConfirmed(null);resetResult()}
+  if(type==='questions'){const questions=validateQuestions(request,value);setQuestionFile({...value,questions});setAnswers(suggestAnswers(request,questions,selectedProfile));setConfirmed(null);resetResult()}
   else{validateAnalysisResult(request,confirmed,value);setResponse(value);setDecisions([]);setFinal(false);setEditing(null);setCursor(0);setMode('');setStage('review')}
  }catch(e){if(id===token.current)setError(e.message)}finally{if(id===token.current)setBusy(false)}}
- function confirmAnswers(){try{const result=confirmAnalysisAnswers(request,questionFile,answers);setConfirmed(result);resetResult();setStage('result');setError('');downloadAnalysis(result,name+'.answers.json')}catch(e){setError(e.message)}}
+ async function confirmAnswers(){setBusy(true);setError('');setProfileError('');try{
+  const result=confirmAnalysisAnswers(request,questionFile,answers);
+  const saved=await saveAIProfile(request,result,title,selectedProfile);
+  if(saved){setProfiles(p=>[...p.filter(x=>x.name!==saved.name),saved]);setProfileName(saved.name)}
+  setConfirmed(result);resetResult();setStage('result');downloadAnalysis(result,name+'.answers.json')
+ }catch(e){setError(e.message)}finally{setBusy(false)}}
+ function chooseWork(value){setProfileName(value);setTitle(value||name.slice(0,100));setQuestionFile(null);setAnswers({});setConfirmed(null);resetResult()}
+ function renderQuestion(q){return <article key={q.id}><strong>{q.prompt}</strong>{q.exampleRowIds.map(id=><SourceText key={id} row={rowMap.get(id)}/>)}<select aria-label={q.prompt} value={answers[q.id]??''} onChange={e=>{const value=e.target.value;setAnswers(a=>({...a,[q.id]:value}));setConfirmed(null);resetResult()}}><option value="" disabled>유형 선택</option>{q.options.map(k=><option key={k} value={k}>{labels[k]}</option>)}</select></article>}
  function approve(){if(!issue||issue.blocking||issue.modes&&!issue.modes.includes(mode))return;setDecisions(d=>[...d.filter(x=>x.id!==issue.id),{id:issue.id,signature:issue.signature,approved:true,...(issue.modes?{mode}:{})}]);setMode('');setEditing(null);setFinal(false)}
  function correct(assignment){const next=replaceAssignment(evidence,request,confirmed,response,assignment,decisions);setResponse(next.response);setDecisions(next.decisions);setEditing(null);setMode('');setFinal(false);setCursor(0)}
  const back=()=>{if(busy)return;if(stage==='questions')onBack();else if(stage==='result'){setStage('questions');setError('')}else{setStage('result');setError('');setFinal(false);setEditing(null)}};
  return <section className="ai-flow">
  <header><div className="ai-flow-heading"><h3>{stage==='questions'?'작성 규칙 확인':stage==='result'?'분석 결과 가져오기':'대본 검수'}</h3><span className="studio-save-state" data-state={saveStatus?.state} data-testid="studio-save-status" aria-live="polite">{saveStatus?.state==='error'?'저장 실패':saveStatus?.state==='saved'?(saveStatus.message||'저장됨'):'저장 중…'}</span><small>{stage==='questions'||stage==='result'?'2 / 3':'3 / 3'}</small></div><p>{name} · 외부 AI 파일 연동</p>{saveStatus?.state==='error'&&<p role="alert">{saveStatus.message} · 종료하면 최신 변경 내용이 유실될 수 있습니다.</p>}</header>
  {stage==='questions'&&<>
- {!questionFile?<><p>분석 요청 JSON을 외부 AI에 전달하고, 받은 질문 JSON을 가져오세요. 문서는 자동 전송되지 않습니다.</p><button className="primary" onClick={()=>downloadAnalysis(request,name+'.request.json')}>분석 요청 내보내기</button><JsonInput label="AI 질문 가져오기" busy={busy} onFile={f=>importFile(f,'questions')}/></>:<>
- <label>작품 이름<input value={title} maxLength={100} onChange={e=>setTitle(e.target.value)}/></label>
- <div className="ai-question-list">{questions.map(q=><article key={q.id}><strong>{q.prompt}</strong>{q.exampleRowIds.map(id=><SourceText key={id} row={rowMap.get(id)}/>)}<select aria-label={q.prompt} value={answers[q.id]??''} onChange={e=>{const value=e.target.value;setAnswers(a=>({...a,[q.id]:value}));setConfirmed(null);resetResult()}}><option value="" disabled>유형 선택</option>{q.options.map(k=><option key={k} value={k}>{labels[k]}</option>)}</select></article>)}</div>
+ {profilesReady&&profiles.length>0&&<label>작품<select aria-label="기존 작품" value={profileName} disabled={busy} onChange={e=>chooseWork(e.target.value)}><option value="">새로운 작품</option>{profiles.map(p=><option key={p.name} value={p.name}>{p.name}</option>)}</select></label>}
+ <label>작품 이름<input value={title} maxLength={100} readOnly={!!selectedProfile} onChange={e=>setTitle(e.target.value)}/></label>
+ {profileError&&<p role="alert">작품 규칙 저장소 · {profileError}</p>}
+ {!questionFile?<><p>분석 요청 JSON을 외부 AI에 전달하고, 받은 질문 JSON을 가져오세요. 문서는 자동 전송되지 않습니다.</p>{hints.length>0&&<small>기존 규칙 {hints.length}개 적용 제안</small>}<button className="primary" disabled={!profilesReady||busy} onClick={()=>downloadAnalysis({...request,profileHints:hints},name+'.request.json')}>분석 요청 내보내기</button><JsonInput label="AI 질문 가져오기" busy={busy||!profilesReady} onFile={f=>importFile(f,'questions')}/></>:<>
+ {reused.length>0&&<details className="ai-reused"><summary>기존 규칙 {reused.length}개 적용 제안</summary><div className="ai-question-list">{reused.map(renderQuestion)}</div></details>}
+ <div className="ai-question-list">{fresh.map(renderQuestion)}</div>
  {questions.length===0&&<p>추가 질문이 없습니다. 답변 파일을 전달해 분석을 계속하세요.</p>}
- <button className="primary" disabled={busy||!title.trim()||questions.some(q=>!answers[q.id])} onClick={confirmAnswers}>답변 내보내기</button><details><summary>질문 파일 교체</summary><JsonInput label="AI 질문 다시 가져오기" busy={busy} onFile={f=>importFile(f,'questions')}/></details></>}
+ <button className="primary" disabled={busy||!profilesReady||!title.trim()||questions.some(q=>!answers[q.id])} onClick={confirmAnswers}>답변 내보내기</button><details><summary>질문 파일 교체</summary><JsonInput label="AI 질문 다시 가져오기" busy={busy} onFile={f=>importFile(f,'questions')}/></details></>}
  </>}
  {stage==='result'&&<><p>내보낸 답변 JSON을 같은 AI 대화에 전달하고, 전체 분석 결과 JSON을 가져오세요.</p><JsonInput label="AI 분석 결과 가져오기" busy={busy} onFile={f=>importFile(f,'result')}/><button disabled={busy} onClick={()=>downloadAnalysis(confirmed,name+'.answers.json')}>답변 다시 내보내기</button>{response&&<button disabled={busy} className="primary" onClick={()=>setStage('review')}>검수 계속하기</button>}</>}
  {stage==='review'&&<>
