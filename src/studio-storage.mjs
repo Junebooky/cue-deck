@@ -3,6 +3,7 @@ import {analysisReviewItems} from './analysis-compiler.mjs';
 import {retainDecisions} from './analysis-flow.mjs';
 import {cleanProfile,updateProfile} from './studio-patterns.mjs';
 import {originalKey,verifyOriginal,retainedOriginalKeys} from './studio-original.mjs';
+import {cleanComparisonMeta} from './studio-analysis-comparison.mjs';
 import {sourceMapRecord,nextSourceMapRecord} from './studio-map-review.mjs';
 export const STUDIO_DB='cue-deck-studio-v1';
 const KEY='workspace',PROFILES='ai-profiles';
@@ -14,7 +15,7 @@ export function validateStudioSnapshot(value){
  if(!plain(value)||value.schemaVersion!==1||!plain(value.evidence)||!plain(value.session))fail('제작 작업본 형식 오류');
  const evidence=value.evidence,request=buildAnalysisRequest(evidence),s=value.session;
  if(typeof evidence.source.name!=='string'||!evidence.source.name.trim()||typeof s.title!=='string'||s.title.length>100||!['questions','result','review'].includes(s.stage))fail('제작 작업본 정보 오류');
- let questionFile=null,answers={},confirmed=null,response=null,decisions=[];
+ let questionFile=null,answers={},confirmed=null,response=null,decisions=[],initialTrial=null;
  if(s.questionFile){questionFile={...s.questionFile,questions:validateQuestions(request,s.questionFile)};
   if(!plain(s.answers))fail('저장된 답변 형식 오류');
   const known=new Map(questionFile.questions.map(q=>[q.id,q]));
@@ -29,8 +30,14 @@ export function validateStudioSnapshot(value){
   const seen=new Set();for(const d of s.decisions){if(!plain(d)||typeof d.id!=='string'||seen.has(d.id)||d.approved!==true)fail('저장된 검수 결정 오류');seen.add(d.id)}
   decisions=retainDecisions(analysisReviewItems(evidence,confirmed,response).issues,s.decisions);
  }
+ if(s.initialTrial!=null){
+  const t=s.initialTrial;
+  if(!response||!confirmed||t.artifactType!=='cue-deck-trial-initial'||t.schemaVersion!==1||!t.initial||JSON.stringify(t.initial.answers)!==JSON.stringify(confirmed)||t.manifest?.sourceSha256!==request.sourceSha256||t.manifest?.masterRulesVersion!==request.masterRulesVersion||!(/^[a-f0-9]{64}$/i.test(t.initialSha256??'')))fail('AI 최초 기록 연결 오류');
+  validateAnalysisResult(request,confirmed,t.initial.response);initialTrial=t;
+ }
+ const comparisonMeta=cleanComparisonMeta(s.comparisonMeta,request);
  if(s.stage==='result'&&!confirmed||s.stage==='review'&&!response)fail('저장된 작업 단계 불일치');
- return {schemaVersion:1,evidence,session:{title:s.title,profileName:typeof s.profileName==='string'&&s.profileName.length<=100?s.profileName:'',questionFile,answers,confirmed,response,decisions,stage:s.stage,cursor:Number.isSafeInteger(s.cursor)&&s.cursor>=0?s.cursor:0}};
+ return {schemaVersion:1,evidence,session:{title:s.title,profileName:typeof s.profileName==='string'&&s.profileName.length<=100?s.profileName:'',questionFile,answers,confirmed,response,decisions,initialTrial,comparisonMeta,stage:s.stage,cursor:Number.isSafeInteger(s.cursor)&&s.cursor>=0?s.cursor:0}};
 }
 function validGeneration(record){return record&&Number.isSafeInteger(record.generation)&&record.generation>=1}
 export function recoverStudioRecord(record){

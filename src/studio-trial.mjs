@@ -23,7 +23,7 @@ export async function freezeTrial(evidence,answers,response){
  const initial={answers:structuredClone(answers),response:structuredClone(response)};
  return {artifactType:'cue-deck-trial-initial',schemaVersion:1,manifest,initial,initialSha256:await fingerprint(initial),initialMetrics:metrics(a)};
 }
-async function verifyFrozen(evidence,frozen){
+export async function verifyFrozen(evidence,frozen){
  if(frozen?.artifactType!=='cue-deck-trial-initial'||frozen.schemaVersion!==1||!frozen.initial)fail('AI 초안 기록이 필요합니다.');
  const check=await freezeTrial(evidence,frozen.initial.answers,frozen.initial.response);
  if(await fingerprint(check.manifest)!==await fingerprint(frozen.manifest)||check.initialSha256!==frozen.initialSha256||await fingerprint(check.initialMetrics)!==await fingerprint(frozen.initialMetrics))fail('원본·제작 규칙 또는 AI 초안 기록이 변경되었습니다.');
