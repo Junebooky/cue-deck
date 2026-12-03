@@ -1,0 +1,6 @@
+# Document import — Phase 01
+Open 대본 가져오기 while off-air. Select PDF or DOCX, review original source evidence, export *.source.json. This is a separate artifact, not an importable performance package. No AI, network document upload, automatic activation, or playback changes. Source bytes remain local and are not saved by this screen; keep the original file. Evidence is not persisted until exported.
+- DOCX: body paragraphs, table/row/cell nesting, text runs, paragraph/character style IDs and direct formatting, partial inherited style evidence. Exact rendered typography, theme resolution, headers/footers, embedded objects, numbering, footnotes and tracked changes require review.
+- PDF: pages, native text items, transform, width, height, font references, line-end markers; reading order, color, bold and tables are not guaranteed. OCR is flagged but not implemented. CMaps and standard fonts are packaged locally.
+- Limits: 30 MB input, 20 MB selected Word XML, 500 PDF pages. Unsupported/ambiguous items need review. PDF worker/browser and Electron file loading must be tested before release.
+- Next: profile analysis, human confirmation, deterministic cue compiler and revision reconciliation. Never pass unapproved evidence into Live.

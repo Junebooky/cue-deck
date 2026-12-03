@@ -89,3 +89,7 @@ Each imported library slot uses the immutable hash-verified import and one atomi
 
 ## Working JSON history and editing
 Script Manager exposes persistent modification history, Undo/Redo, number title editing and add cue. Every saved caption/style/width or structural edit records a before/after delta in the same working JSON; undo/redo append audit entries, and a new edit clears redo without deleting prior audit entries. History starts at this release, not retroactively. The 20 MB package limit still applies; no silent trimming. Title overrides preserve authored M codes, heading source text and cue mapping. Add cues only to unused original source cards; to add within an occupied group first release the intended anchor via the cue editor. Delete removes only the audience frame (never the final cue or source block), automatically renumbers display positions and preserves other IDs. Content/history edits are blocked during performance. Export includes history and settings. Prior local sidecars migrate on next save. No private show data in repository.
+
+
+## Document preparation
+See [Phase 01 local source evidence import](docs/document-import.md). This does not generate or activate a show package.
