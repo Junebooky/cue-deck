@@ -12,3 +12,21 @@ test('local Word source import retains formatting and never changes live deck',a
  const download=page.waitForEvent('download');await dialog.getByRole('button',{name:'원본 분석 JSON 내보내기'}).click();expect((await download).suggestedFilename()).toBe('fixture.source.json');
  await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.live-label')).toHaveText(before,{useInnerText:true});
 });
+
+function samplePdf(){
+ const stream='BT /F1 16 Tf 72 720 Td (Original lyric) Tj ET';
+ const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> >>'];
+ let source='%PDF-1.4\n';const offsets=[0];
+ for(let i=0;i<objects.length;i++){offsets.push(source.length);source+=(i+1)+' 0 obj\n'+objects[i]+'\nendobj\n'}
+ const xref=source.length;source+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+ return Buffer.from(source,'ascii');
+}
+test('PDF worker reads text and flags blank pages without auto-activating',async({page})=>{
+ await page.goto('/');await page.getByRole('button',{name:'대본 가져오기'}).click();
+ const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});
+ await dialog.getByLabel('원본 대본 파일').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:samplePdf()});
+ await expect(dialog.locator('.document-rows')).toContainText('Original lyric',{timeout:20000});
+ await expect(dialog.locator('.document-rows')).toContainText('OCR 필요');
+ await expect(dialog.locator('.document-summary')).toContainText('2쪽');
+ await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
+});
