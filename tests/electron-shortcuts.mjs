@@ -21,10 +21,10 @@ try{
  };
  const captionCount=async(count)=>page.waitForFunction(n=>document.querySelectorAll('.program-frame .caption-cell').length===n,count);
  const markCount=async(n)=>page.waitForFunction(n=>document.querySelector('#block-b1 .error-mark')?.textContent.includes(n+'회'),n);
- await page.locator('.transport .go').click();await captionCount(1);
- await page.locator('.transport .go').focus();await nativeKey('B');await captionCount(0);
+ await page.evaluate(()=>document.activeElement?.blur());await page.keyboard.press('Space');await captionCount(1);
+ await page.getByRole('button',{name:'다음 대본 단계',exact:true}).focus();await nativeKey('B');await captionCount(0);
  await nativeKey('B',['control']);await captionCount(1);
- await page.locator('.transport .go').focus();await nativeKey('E');await markCount(1);
+ await page.getByRole('button',{name:'다음 대본 단계',exact:true}).focus();await nativeKey('E');await markCount(1);
  const memo=page.getByRole('textbox',{name:'오류 메모'});
  await memo.waitFor({state:'visible'});assert.equal(await memo.evaluate(el=>el===document.activeElement),true);
  await memo.fill('송출 오류 테스트');await memo.press('Enter');
@@ -47,7 +47,7 @@ try{
   await page.locator('.focus-output').filter({hasText:'단일 화면 · 오프닝'}).waitFor({state:'visible'});
   await captionCount(0);await page.waitForFunction(()=>{const img=document.querySelector('.program-frame .opening-image');return img?.complete&&img.naturalWidth>0});
   assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().length),1);
-  await page.locator('.transport .go').click();await captionCount(1);
+  await page.evaluate(()=>document.activeElement?.blur());await page.keyboard.press('Space');await captionCount(1);
   const live=await page.evaluate(()=>window.deckAPI.state());
   assert.equal(live.output.open,true);assert.equal(live.output.localOnly,true);assert.equal(live.output.ack,-1);
   assert.equal(await page.evaluate(async()=>{try{await window.deckAPI.editCue('demo',{});return false}catch{return true}}),true);
@@ -69,7 +69,7 @@ try{
   await liveStyle.getByRole('button',{name:'취소',exact:true}).click();
   await page.waitForFunction(()=>Math.abs(Number(document.querySelector('.program-frame .caption-grid')?.dataset.yOffset))<.1);
   assert.equal((await page.evaluate(()=>window.deckAPI.state())).liveCaptionStyle,null);
-  await page.locator('.transport .go').click();await captionCount(4);
+  await page.evaluate(()=>document.activeElement?.blur());await page.keyboard.press('Space');await captionCount(4);
   assert.equal((await page.evaluate(()=>window.deckAPI.state())).state.index,3);
   await page.getByRole('button',{name:'대본 검색',exact:true}).click();
   await page.getByRole('textbox',{name:'대사 · 가사 검색'}).fill('악보');
@@ -77,7 +77,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('#block-b2')?.classList.contains('reading-hold'));
   const held=await page.evaluate(()=>window.deckAPI.state());
   assert.equal(held.state.index,0);assert.equal(held.state.blackout,true);
-  await page.locator('.transport .go').click();
+  await page.evaluate(()=>document.activeElement?.blur());await page.keyboard.press('Space');
   await page.waitForFunction(()=>document.querySelector('.live-label')?.textContent.includes('002 / 9'));
   await nativeKey('Escape');
   await page.getByRole('button',{name:'공연 종료 · Enter'}).click();await captionCount(0);

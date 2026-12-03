@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-const go=(p)=>p.locator('.transport .go');
+const go=(p)=>({click:async()=>{await p.evaluate(()=>document.activeElement?.blur());await p.keyboard.press('Space')},focus:()=>p.getByRole('button',{name:'다음 대본 단계',exact:true}).focus()});
 test('navigation and search preserve full script and never send a cue',async({page})=>{
  await page.goto('/');await expect(page.locator('.block')).toHaveCount(11);
  await page.getByRole('button',{name:/02 · 정원/}).click();
@@ -793,3 +793,23 @@ test('anchored reader settings resize real cards without modal or changing playb
 
 test('nested actor picker Escape closes only the list',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.locator('#block-b4').getByRole('button',{name:'큐 003 수정'}).click();const dlg=page.getByRole('dialog',{name:'자막 편집'});await dlg.getByRole('combobox',{name:'배우 1'}).focus();await expect(dlg.getByRole('listbox')).toBeVisible();await page.keyboard.press('Escape');await expect(dlg.getByRole('listbox')).toHaveCount(0);await expect(dlg).toBeVisible();await page.keyboard.press('Escape');await expect(dlg).toHaveCount(0)});
 test('review tab switch protects an unsaved width draft',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'자막 검수',exact:true})).toBeEnabled();await page.getByRole('button',{name:'자막 검수',exact:true}).click();await page.getByRole('button',{name:'70:30',exact:true}).click();await page.getByRole('button',{name:'장문 가사 검수',exact:true}).click();const warning=page.getByRole('alertdialog',{name:'저장하지 않은 변경사항'});await expect(warning).toBeVisible();await warning.getByRole('button',{name:'계속 편집'}).click();await expect(page.getByRole('button',{name:'큐 너비 저장'})).toBeEnabled();await page.getByRole('button',{name:'장문 가사 검수',exact:true}).click();await warning.getByRole('button',{name:'변경 버리기'}).click();await expect(page.getByRole('slider',{name:'큐별 글자 크기'})).toBeVisible()});
+
+test('transport has four controls; arrows follow READ and Space still follows canonical PREVIEW',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();const bar=page.locator('.transport');
+ await expect(bar.getByRole('button')).toHaveCount(4);await expect(bar.getByRole('button',{name:/^GO/})).toHaveCount(0);
+ const next=bar.getByRole('button',{name:'다음 대본 단계',exact:true}),prev=bar.getByRole('button',{name:'이전 대본 단계',exact:true});
+ await next.click();await expect(page.locator('.live-label')).toContainText('001 / 9');
+ await next.click();await expect(page.locator('#block-b2')).toHaveClass(/reading-hold/);await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','black');
+ await prev.click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','place');
+ await page.keyboard.press('Space');await expect(page.locator('.live-label')).toContainText('002 / 9');
+});
+test('notes status tabs show counts, preserve advanced filters and source memo',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.keyboard.press('ArrowRight');await page.keyboard.press('e');const memo=page.getByRole('textbox',{name:'오류 메모'});await memo.fill('첫 메모');await memo.press('Enter');
+ await page.keyboard.press('ArrowRight');await page.keyboard.press('e');await memo.fill('두 번째 메모');await memo.press('Enter');
+ await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();const list=page.locator('.note-list'),tabs=page.getByRole('group',{name:'오류 기록 상태'}),toggle=page.getByRole('button',{name:'상세 필터',exact:true});
+ await expect(list.locator('.note-item')).toHaveCount(2);await expect(toggle).toHaveAttribute('aria-expanded','false');await expect(page.getByLabel('회차',{exact:true})).toHaveCount(0);
+ await list.locator('.note-item').last().getByRole('checkbox').check();await expect(tabs.getByRole('button',{name:'미해결 1',exact:true})).toBeVisible();
+ await tabs.getByRole('button',{name:'완료 1',exact:true}).click();await expect(list.locator('.note-item')).toHaveCount(1);await expect(list.locator('.note-item textarea').last()).toHaveValue('두 번째 메모');
+ await tabs.getByRole('button',{name:'전체 2',exact:true}).click();await toggle.click();await expect(page.getByLabel('회차',{exact:true})).toBeVisible();await page.getByLabel('유형',{exact:true}).selectOption('place');await toggle.click();await expect(list.locator('.note-item')).toHaveCount(1);
+ await page.getByRole('button',{name:'필터 초기화',exact:true}).click();await expect(list.locator('.note-item')).toHaveCount(2);await expect(tabs.getByRole('button',{name:'미해결 1',exact:true})).toBeVisible();
+});

@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 test('spotlight follows confirmed cue, not browsing, and never appears in audience',async({page})=>{
  await page.goto('/');
  await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
- await page.locator('.transport .go').click();
+ await page.evaluate(()=>document.activeElement?.blur());await page.keyboard.press('Space');
  const light=page.locator('.cue-spotlight-layer');
  await expect(light).toHaveAttribute('data-target','b1');
  await expect(light).toBeVisible();
@@ -21,7 +21,7 @@ test('spotlight follows confirmed cue, not browsing, and never appears in audien
 test('motion toggle persists and reduced motion still shows static marker',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
- await page.locator('.transport .go').click();
+ await page.evaluate(()=>document.activeElement?.blur());await page.keyboard.press('Space');
  await expect(page.locator('.cue-spotlight-layer')).toBeVisible();
  await page.getByRole('button',{name:'대본 설정',exact:true}).click();
  await page.getByRole('button',{name:'스포트라이트'}).click();
@@ -29,7 +29,7 @@ test('motion toggle persists and reduced motion still shows static marker',async
  await page.getByRole('button',{name:'닫기',exact:true}).click();
  await page.reload();
  await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
- await page.locator('.transport .go').click();
+ await page.evaluate(()=>document.activeElement?.blur());await page.keyboard.press('Space');
  await expect(page.locator('.cue-spotlight-layer')).toHaveCount(0);
  await page.getByRole('button',{name:'대본 설정',exact:true}).click();
  await expect(page.getByRole('button',{name:'스포트라이트'})).toHaveAttribute('aria-pressed','false');
@@ -40,7 +40,7 @@ test('rail checkpoints follow real cards, current and past status, and scroll al
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  const rail=page.locator('.cue-spotlight-layer'),dots=rail.locator('.spotlight-checkpoint');
  await expect(dots.first()).toBeVisible();await expect(rail.locator('.spotlight-checkpoint[data-status="current"]')).toHaveAttribute('data-checkpoint','block-opening-card');
- await page.locator('.transport .go').click();
+ await page.evaluate(()=>document.activeElement?.blur());await page.keyboard.press('Space');
  const current=rail.locator('.spotlight-checkpoint[data-status="current"]');
  await expect(current).toHaveAttribute('data-checkpoint','block-b1');
  await expect(rail.locator('.spotlight-checkpoint[data-status="upcoming"]').first()).toBeVisible();
@@ -57,7 +57,7 @@ test('spotlight is the only motion graphic; cue effects and fireworks are remove
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  const light=page.locator('.cue-spotlight-layer');
  await expect(page.locator('.spotlight-effect-icon,.motion-gallery,.program-fireworks-slot')).toHaveCount(0);
- await page.locator('.transport .go').click();await expect(light).toHaveAttribute('data-target','b1');
+ await page.evaluate(()=>document.activeElement?.blur());await page.keyboard.press('Space');await expect(light).toHaveAttribute('data-target','b1');
  await page.keyboard.press('ArrowRight');await expect(light).toHaveAttribute('data-target','b2');
  await page.keyboard.press('ArrowRight');await expect(light).toHaveAttribute('data-target','b3');
  await expect(page.locator('.spotlight-effect-icon,.motion-gallery,.program-fireworks-slot')).toHaveCount(0);
