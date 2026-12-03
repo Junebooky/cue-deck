@@ -249,8 +249,8 @@
 .position-cue-editor .operator-caption-wrap{max-width:400px;margin:auto}
 .split-review{display:grid;gap:8px;padding:10px;border:1px solid #5b6473;border-radius:8px}
 .split-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.insert-toast{position:relative;flex-shrink:0;align-self:center;max-width:100%;display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid #485569;background:#262d38;border-radius:9px;box-shadow:0 6px 20px #0006;font-size:13px;animation:cueToastIn 150ms ease-out}@keyframes cueToastIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
-.insert-toast button{padding:4px 8px;flex-shrink:0}.insert-toast span{min-width:0;overflow-wrap:anywhere}
+.insert-toast{pointer-events:auto;animation:cueToastIn 150ms ease-out}@keyframes cueToastIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+.notice-actions button{padding:4px 8px;flex-shrink:0}.operator-notice .notice-message{min-width:0;overflow-wrap:anywhere}
 @keyframes insertMenuIn{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.console .insert-plus{transition:none}.insert-popover,.insert-toast{animation:none}}
 
@@ -579,3 +579,20 @@
 .confirmation-actions{border-top:1px solid #343943;padding-top:10px}.confirmation-actions button{min-height:36px}
 .unsaved-confirmation p{margin:0;font-size:13px;color:#aeb8c7}.unsaved-confirmation-actions{display:grid;gap:6px;margin-top:4px}.unsaved-confirmation-actions button{min-height:36px;border-radius:7px}.unsaved-confirmation-actions .unsaved-discard{background:transparent;border-color:transparent;color:#d69aa2;font-size:12px}.unsaved-confirmation-actions .unsaved-discard:hover{background:#40282e;color:#ffc2c8}
 .opening-script-meta .opening-send-action{margin:0;padding:4px 6px;background:transparent;border-color:transparent;min-height:28px}.opening-script-meta .opening-send-action:hover:not(:disabled){background:#303641;border-color:#435066}.opening-script-meta .opening-send-action svg,.cue-tag.cue-image .insert-symbol{width:14px;height:14px;flex:none;color:#eac68a}.opening-live-state{margin-left:auto;display:inline-flex;align-items:center;gap:4px;color:#df858c;font-size:10px;font-weight:750}.opening-live-state>span{width:6px;height:6px;background:#df858c;border-radius:50%}.opening-script-meta .opening-live-state+.cue-edit-icon{margin-left:0}
+
+/* Persistent disconnection notice and safe end confirmation. */
+.console .output-failure{display:flex;align-items:center;gap:10px;flex-shrink:0;flex-wrap:wrap;padding:9px 12px;background:#262329;border-color:#755e43;border-radius:8px;min-width:0}
+.output-failure-icon{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:8px;background:#44372c;color:#eac68a}
+.output-failure-message{display:grid;gap:3px;flex:1 1 180px;min-width:0}.output-failure-message b{font-size:13px}.output-failure-message span{color:#d6bca8;overflow-wrap:anywhere}
+.output-last-position{display:grid;gap:3px;min-width:90px;font-variant-numeric:tabular-nums}.output-last-position small,.output-reconnect small{color:#c8b8ab;font-size:11px}
+.output-reconnect{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}.output-reconnect button{display:inline-flex;align-items:center;gap:5px;margin-left:0;white-space:nowrap}
+@media(max-width:800px){.output-reconnect{flex-basis:100%;justify-content:space-between}}
+.console .modal:has(.end-output-confirmation){width:min(420px,92vw);padding:18px;gap:10px;border-radius:12px}
+.end-output-confirmation{display:grid;gap:12px;min-width:0}.end-output-confirmation h2{margin:0;font-size:18px;font-weight:650;line-height:1.35}
+.end-output-confirmation .end-output-actions{display:grid;gap:6px;margin-top:2px;padding-top:10px;border-top:1px solid #343943}
+.end-output-actions button{display:flex;justify-content:center;align-items:center;gap:8px;min-height:36px;border-radius:7px}
+.end-output-actions kbd{font:inherit;font-size:10px;color:inherit;opacity:.8;border:1px solid currentColor;border-radius:4px;padding:1px 4px}
+.workspace.adjustable{position:relative}
+.console .operator-notice-stack.has-actionable-notice{position:absolute;bottom:12px;max-width:min(540px,calc(100% - 24px))}
+.operator-notice.insert-toast{padding:5px 8px 5px 12px;pointer-events:auto}
+.notice-actions{display:flex;align-items:center;gap:3px;flex:none}.notice-actions button{background:transparent;border-color:transparent;color:#aac3f6;font-size:12px;white-space:nowrap}.notice-actions button:hover:not(:disabled){background:#343a45}.notice-actions .notice-dismiss{display:grid;place-items:center;width:26px;height:26px;padding:0;color:#aeb8c7}
