@@ -159,7 +159,7 @@ function Operator(){
  const showShortcutNotice=message=>{setShortcutNotice(message);clearTimeout(shortcutTimer.current);shortcutTimer.current=setTimeout(()=>setShortcutNotice(''),2400)};
  useEffect(()=>()=>clearTimeout(shortcutTimer.current),[]);
  const notesByKey=useMemo(()=>{const m=new Map();for(const n of rehearsal.log.notes)if(n.sessionId===rehearsal.sessionId&&n.active===snap.active)m.set(n.key,n.events.length);return m},[rehearsal.log,rehearsal.sessionId,snap.active]);
- const markBadge=key=>notesByKey.has(key)?<span className="error-mark" title="리허설 오류 기록">⚑ 오류 {notesByKey.get(key)}회</span>:null;
+ const markBadge=key=>notesByKey.has(key)?<span className="error-mark" role="img" aria-label={'리허설 오류 기록 '+notesByKey.get(key)+'회'} title={'리허설 오류 기록 '+notesByKey.get(key)+'회'}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 21V4m0 1c5-4 9 4 14 0v11c-5 4-9-4-14 0"/></svg><span>{notesByKey.get(key)}</span></span>:null;
  const sceneId=navigation.blockById.get(holdStep?.blockId??readerBlockId(frames[state.index],deck))?.sceneId;
  const scene=navigation.byScene.get(sceneId)?.scene;
  const matches=useMemo(()=>searchBlocks(displayDeck.blocks.map(b=>{const title=editedHeading(deck,b);return title?{...b,text:b.text+' '+title}:b}),query,displayDeck.frames),[deck,displayDeck,query]);
