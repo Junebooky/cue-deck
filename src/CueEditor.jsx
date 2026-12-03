@@ -1,4 +1,5 @@
 import ActorPicker from './ActorPicker.jsx';
+import CueTypeIcon from './CueTypeIcon.jsx';
 import {LyricCueFields,CueRatioFields} from './LyricCueFields.jsx';
 import ImageCueFields from './ImageCueFields.jsx';
 import {castNames} from './cast-list.mjs';
@@ -11,7 +12,6 @@ import CueTextDiff from './CueTextDiff.jsx';
 import {cueWidths,validWidths} from './caption-widths.mjs';
 import {effectiveStyle} from './caption-style.mjs';
 
-const symbols={subtitle:'♫',dialogue:'▤',nar:'◉',black:'■',image:'▧',place:'⌖'};
 const order=['subtitle','dialogue','nar','black','image','place'];
 export default function CueEditor({confirmSource=false,guard,deck,frameId,settings,widths,busy,error,onSave,onDelete,onClose}){
  const frame=deck.frames.find(f=>f.id===frameId),index=deck.frames.indexOf(frame);
@@ -70,7 +70,7 @@ export default function CueEditor({confirmSource=false,guard,deck,frameId,settin
  useLayoutEffect(()=>{if(!guard)return;const entry={dirty:signature!==initial.current,blocked:disabled,save};guard.current=entry;return()=>{if(guard.current===entry)guard.current=null}});
  return <div className="cue-editor unified-cue-editor">
  <div className="note-meta"><b>CUE {String(index+1).padStart(3,'0')}</b><span>{confirmSource?'원본 연결 확인 · 저장하면 확정':'원본 대본 보존'}</span></div>
- <div className="cue-category-picker" role="group" aria-label="카테고리">{order.map(c=><button key={c} type="button" aria-pressed={category===c} disabled={disabled||(frame.kind==='place'&&c!=='place')} onClick={()=>selectCategory(c)}><span aria-hidden="true">{symbols[c]}</span>{categoryLabels[c]}</button>)}</div>
+ <div className="cue-category-picker" role="group" aria-label="카테고리">{order.map(c=><button key={c} type="button" aria-pressed={category===c} disabled={disabled||(frame.kind==='place'&&c!=='place')} onClick={()=>selectCategory(c)}><CueTypeIcon type={c}/><span className="cue-category-label">{categoryLabels[c]}</span></button>)}</div>
  {frame.kind==='place'&&<small className="muted">원본 장소 큐는 장소 유형을 유지합니다.</small>}
  {category==='subtitle'&&<><LyricCueFields columns={columns} setColumns={setColumns} actors={actors} disabled={disabled}/><small className="muted">한 열은 일반 자막 · 여러 열은 동시 가창 · 모든 가사를 지우면 BLACK</small><CueRatioFields count={normalized.length} value={ratios} onChange={setRatioDraft} disabled={disabled}/></>}
  {category==='dialogue'&&<ActorPicker value={actor} options={actors} disabled={disabled} onChange={setActor}/>}
