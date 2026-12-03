@@ -3,7 +3,7 @@ import {uploadImage,listImageAssets,prepareImage} from './local-image-assets.js'
 import {assetPattern} from './image-assets.mjs';
 import ImageFitControl from './ImageFitControl.jsx';
 import ImagePlacementFields from './ImagePlacementFields.jsx';
-const bundled=[{path:'image/transparent.webp',name:'브랜드 로고'},{path:'image/bg.webp',name:'배경 이미지'}];
+const bundled=[{path:'image/transparent.webp',name:'이미지 1'},{path:'image/bg.webp',name:'이미지 2'}];
 function AssetTile({asset,selected,disabled,onSelect}){
  const [url,setUrl]=useState(null),[failed,setFailed]=useState(false),ref=useRef(null);
  useEffect(()=>{let alive=true;const load=()=>prepareImage(asset.path).then(v=>{if(alive)setUrl(v)}).catch(()=>{if(alive)setFailed(true)});const observer=typeof IntersectionObserver!=='undefined'?new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();load()}}):null;if(observer&&ref.current)observer.observe(ref.current);else load();return()=>{alive=false;observer?.disconnect()}},[asset.path]);
