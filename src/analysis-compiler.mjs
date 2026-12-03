@@ -23,10 +23,10 @@ function simpleTable(rows){
 // ties each confirmation to the exact normalized assignment or table contents.
 export function analysisReviewItems(evidence,confirmed,response){
  const request=buildAnalysisRequest(evidence),validated=validateAnalysisResult(request,confirmed,response);
- const rows=request.rows,byId=new Map(validated.assignments.map(a=>[a.id,a])),issues=[];
+ const rows=request.rows,byId=new Map(validated.assignments.map(a=>[a.id,a])),rowById=new Map(rows.map(r=>[r.id,r])),issues=[];
  const ask=(id,code,detail,value,extra={})=>issues.push({id,code,detail,signature:JSON.stringify(value),...extra});
  for(const a of validated.assignments){
-  const row=rows.find(r=>r.id===a.id);
+  const row=rowById.get(a.id);
   if(a.kind==='review'||a.voiceMode==='unresolved')ask('row:'+a.id,'unresolved','문장 유형 또는 가창 방식을 확정하세요.',a,{blocking:true,rowIds:[a.id]});
   else if(a.needsReview)ask('row:'+a.id,'source-annotation','화자·제외 범위 또는 동시 가창을 확인하세요.',a,{rowIds:[a.id]});
   // A confirmed example is the minimum enforceable semantic link to a question.
@@ -144,7 +144,7 @@ function generate(analysis,decisions,{title,productionId,revision}){
 // Spaces/newline delimiters may be omitted only as layout; all non-whitespace
 // caption characters must occur exactly once in the provenance ledger.
 export function auditGeneratedDeck(request,validated,deck){
- const errors=[],rows=new Map(request.rows.map(r=>[r.id,r])),as=new Map(validated.assignments.map(a=>[a.id,a])),seenRows=[],covered=new Map(),last=new Map();
+ const errors=[],rows=new Map(request.rows.map(r=>[r.id,r])),rowPositions=new Map(request.rows.map((r,i)=>[r.id,i])),as=new Map(validated.assignments.map(a=>[a.id,a])),seenRows=[],covered=new Map(),last=new Map(),lastActorRow=new Map();
  const add=m=>errors.push(m);
  const blockById=new Map(deck.blocks.map(b=>[b.id,b])),positions=new Map(deck.blocks.map((b,i)=>[b.id,i]));
  for(const b of deck.blocks){
@@ -154,7 +154,7 @@ export function auditGeneratedDeck(request,validated,deck){
   const text=ids.map(id=>rows.get(id).text);
   if(!equal(b.text,text.join('\n'))||(ids.length>1&&!equal(b.sourceCells,text)))add('원본 텍스트 변경: '+b.id);
   const expected=ids.length>1?'lyric':as.get(ids[0]).kind==='blank'?'direction':as.get(ids[0]).kind;
-  if(b.kind!==expected)add('원본 유형 변경: '+b.id);
+  if(b.kind!==expected||ids.length>1&&ids.some(id=>!['lyric','blank'].includes(as.get(id).kind)))add('원본 유형 변경: '+b.id);
  }
  if(!equal(seenRows,request.rows.map(r=>r.id)))add('원본 블록 누락·중복·순서 오류');
  let previousBlock=-1;
@@ -176,6 +176,7 @@ export function auditGeneratedDeck(request,validated,deck){
      const part=a.parts.find(p=>ref.start>=p.start&&ref.end<=p.end);
      if(!part||!(part.role==='whitespace'||part.role==='caption'&&(a.kind==='place'||part.actor===lane.actor))){add('승인되지 않은 자막 범위: '+f.id);continue}
      if((f.kind==='place')!==(a.kind==='place'))add('송출 유형 오류: '+f.id);
+     const rowPosition=rowPositions.get(ref.rowId);if(rowPosition<(lastActorRow.get(lane.actor)??-1))add('배우별 원본 문단 순서 오류: '+f.id);lastActorRow.set(lane.actor,rowPosition);
      const key=ref.rowId+'\u0000'+lane.actor;if(ref.start<(last.get(key)??0))add('원본 문자 순서 오류: '+f.id);last.set(key,ref.end);
      const piece=row.text.slice(ref.start,ref.end);if(/[\r\n]/.test(piece))add('자막 줄바꿈 범위 오류: '+f.id);
      text+=piece;const intervals=covered.get(ref.rowId)??[];intervals.push([ref.start,ref.end]);covered.set(ref.rowId,intervals);

@@ -57,5 +57,6 @@ test('independent coverage audit rejects mutated text, missing/duplicate ranges 
  check(d=>d.frames[0].columns[0].lines[0]='새 가사');
  check(d=>{d.frames[0].sourceTrace[0].lines.pop();d.frames[0].columns[0].lines.pop()});
  check(d=>{d.frames[0].sourceTrace[0].lines.push(d.frames[0].sourceTrace[0].lines[0]);d.frames[0].columns[0].lines.push('첫 줄')});
+ check(d=>{d.frames[0].sourceTrace[0].lines.reverse();d.frames[0].columns[0].lines.reverse()});
  check(d=>d.blocks.pop());
 });
