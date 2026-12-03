@@ -32,8 +32,20 @@ export function cueProblems(row,draft){
    }
   }
  }
+ if(typeof d.text==='string'&&d.text.trim()&&d.mode!=='overlap'&&chunks(lines(d.text)).some(part=>!part.some(nonblank)))errors.push('빈 자막 묶음을 제거하거나 원문에서 송출 범위를 다시 선택하세요.');
  if(!d.confirmed)errors.push('원문과 송출 내용을 확인하세요.');
  return errors;
+}
+export function previewDraftFrames(row,d){
+ if(cueProblems(row,{...d,confirmed:true}).length)return [];
+ if(row.kind==='place')return [{kind:'place',columns:[{actor:'',lines:[d.text]}]}];
+ if(row.kind!=='lyric')return [];
+ if(d.mode==='overlap'){
+  const left=lines(d.text),right=lines(d.text2),length=Math.max(left.length,right.length);
+  while(left.length<length)left.push('');while(right.length<length)right.push('');
+  return chunks(left).map((l,i)=>({kind:'overlap',columns:[{actor:d.actor.trim(),lines:l},{actor:d.actor2.trim(),lines:chunks(right)[i]}]}));
+ }
+ return chunks(lines(d.text)).map(l=>({kind:'solo',columns:[{actor:d.actor.trim(),lines:l}]}));
 }
 export function buildCaptionDraft({rows,approval,drafts,title,productionId,revision='studio-1',source}){
  if(!nonblank(title)||!nonblank(productionId))throw Error('작품 정보가 필요합니다.');
@@ -55,18 +67,10 @@ export function buildCaptionDraft({rows,approval,drafts,title,productionId,revis
   // Preserve the exact imported row, including speaker labels, punctuation and empty lines.
   const block={id,sceneId:scene.id,kind:kind==='blank'?'direction':kind,actor:kind==='lyric'?(d.mode==='overlap'?d.actor.trim()+' / '+d.actor2.trim():d.actor.trim()):kind==='nar'?'NAR':'',text:row.text,sourceRef:{rowId:row.id,location:row.location},...(row.runs?.length?{runs:row.runs.map(runFlags)}:{})};
   blocks.push(block);
-  if(kind==='place'){pushFrame(block,'place',[{actor:'',lines:[d.text]}],1,[id]);continue}
-  // Drama/NAR remain reading-only BLACK holds through existing reader-steps.
-  if(kind!=='lyric')continue;
-  if(d.mode==='overlap'){
-   const left=lines(d.text),right=lines(d.text2),length=Math.max(left.length,right.length);
-   while(left.length<length)left.push('');while(right.length<length)right.push('');
-   const a=chunks(left),b=chunks(right);
-   a.forEach((l,i)=>pushFrame(block,'overlap',[{actor:d.actor.trim(),lines:l},{actor:d.actor2.trim(),lines:b[i]}],i+1,a.length===1?[id]:undefined));
-  }else{
-   const parts=chunks(lines(d.text));
-   parts.forEach((l,i)=>pushFrame(block,'solo',[{actor:d.actor.trim(),lines:l}],i+1,parts.length===1?[id]:undefined));
-  }
+  // Drama and NAR stay in the original reader order as BLACK holds.
+  if(!['lyric','place'].includes(kind))continue;
+  const output=previewDraftFrames(row,d);
+  output.forEach((f,i)=>pushFrame(block,f.kind,f.columns,i+1,output.length===1?[id]:undefined));
  }
  if(!frames.length)throw Error('송출할 가사 또는 시간·장소가 없습니다.');
  // Multiple frames on one original row are supported by the v1 schema as legacy anchors,

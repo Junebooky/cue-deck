@@ -13,3 +13,5 @@ Unresolved rows are listed first, with an all-rows filter to correct profile mat
 
 ## Phase 03: caption draft compiler
 After classification approval, the same modal opens a caption preparation view. Explicit per-row actor, mode and literal source substring are required; solo and same-paragraph two-lane overlap supported. Each row splits into at most two authored lines per frame. Drama/NAR remain existing reader-only BLACK holds. Export is a validated v1 draft-rehearsal package, not auto-activation. Multi-frame source rows retain their exact original paragraph and legacy anchors; exact multi-frame source membership, cross-row/table duets, automatic actor continuity and cross-paragraph grouping remain open. The compiler cannot infer live timing. No external AI call is implemented. Source identity currently uses document hash; revision reconciliation is deferred. Draft state is session-local.
+
+The caption editor focuses on one source row at a time (pending/all), offers an immediate preview via the same frame generator used by export, and advances after explicit confirmation. No separate editor dashboard.

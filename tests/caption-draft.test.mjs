@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildCaptionDraft,initialCueDraft,cueProblems} from '../src/caption-draft.mjs';
+import {buildCaptionDraft,initialCueDraft,cueProblems,previewDraftFrames} from '../src/caption-draft.mjs';
 import {buildReaderSteps} from '../src/reader-steps.mjs';
 const rows=[{id:'a',text:'1930년 경성',location:'1',runs:[]},{id:'b',text:'지수: 한 줄\n두 줄\n세 줄',location:'2',runs:[]},{id:'c',text:'대사',location:'3',runs:[]},{id:'d',text:'NAR. 설명',location:'4',runs:[]}];
 const approval={status:'classification-approved',assignments:['place','lyric','dialogue','nar'].map((kind,i)=>({id:rows[i].id,kind}))};
@@ -24,3 +24,5 @@ test('explicit two-lane ranges preserve text and reject overlaps',()=>{
  assert.equal(output.frames[0].kind,'overlap');assert.deepEqual(output.frames[0].columns.map(c=>c.lines),[['왼쪽 가사'],['오른쪽 가사']]);
  assert.ok(cueProblems({...r,kind:'lyric'},{...d,text2:'가사'}).length);
 });
+
+test('editing preview and compiled audience frames share the exact line splitting',()=>{const row={...rows[1],kind:'lyric'};const preview=previewDraftFrames(row,drafts.b);const compiled=buildCaptionDraft(args).deck.frames.slice(1).map(({kind,columns})=>({kind,columns}));assert.deepEqual(preview,compiled);});
