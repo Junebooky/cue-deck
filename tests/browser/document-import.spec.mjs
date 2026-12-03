@@ -89,7 +89,12 @@ test('AI file exchange asks real source questions, corrects exception, compiles 
  const answers=await test.step('export answers',async()=>{const [file]=await Promise.all([page.waitForEvent('download',{timeout:8000}),dialog.getByRole('button',{name:'답변 내보내기'}).click()]);return JSON.parse(await readFile(await file.path(),'utf8'))});
  const result={...header('cue-deck-analysis-result'),answers:answers.answers,assignments:[{id:'b-1',kind:'lyric',voiceMode:'solo',parts:[{start:0,end:4,role:'speaker',reason:'화자 표기'},{start:4,end:7,role:'caption',actor:'지수'},{start:7,end:8,role:'exclude-review',reason:'쉼표 제외'}]},{id:'b-2',kind:'dialogue'},{id:'b-3',kind:'review',reason:'판단 필요'}]};
  await dialog.getByLabel('AI 분석 결과 가져오기',{exact:true}).setInputFiles(json('result.json',result));await expect(dialog.getByRole('status')).toContainText('2개 확인 필요');
- await dialog.getByRole('button',{name:'확인',exact:true}).click();await expect(dialog.getByRole('status')).toContainText('1개 확인 필요');
+ const overview=dialog.getByTestId('studio-review-overview');
+ await expect(overview.getByRole('progressbar')).toHaveAttribute('value','0');
+ await overview.getByRole('button',{name:'분류 수정 1'}).click();await expect(overview.getByRole('button',{name:'분류 수정 1'})).toHaveAttribute('aria-pressed','true');
+ await expect(dialog.getByRole('button',{name:'확인',exact:true})).toHaveCount(0);await expect(dialog.getByRole('status')).toContainText('2개 확인 필요');
+ await overview.getByRole('button',{name:'가사·배우 확인 1'}).click();await expect(dialog.getByRole('button',{name:'확인',exact:true})).toBeVisible();
+ await dialog.getByRole('button',{name:'확인',exact:true}).click();await expect(overview.getByRole('button',{name:'전체 1'})).toHaveAttribute('aria-pressed','true');await expect(overview.getByRole('progressbar')).toHaveAttribute('value','1');await expect(dialog.getByRole('status')).toContainText('1개 확인 필요');
  await dialog.getByRole('button',{name:'수정',exact:true}).click();await dialog.getByLabel('수정할 유형').selectOption('lyric');await dialog.getByRole('combobox',{name:'배우 1',exact:true}).fill('지수');await expect(dialog.getByRole('listbox',{name:'배우 1 목록'})).toBeVisible();await dialog.getByRole('button',{name:'수정 적용'}).click();await expect(dialog.locator('.ai-correction')).toHaveCount(0);
  await expect(dialog.getByRole('status').first()).toContainText('2개 송출 큐');await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toBeDisabled();
  await dialog.getByRole('button',{name:'다음 검수 항목'}).click();await expect(dialog.locator('.preview-frame')).toHaveAttribute('data-kind','black');
