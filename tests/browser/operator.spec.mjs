@@ -412,7 +412,7 @@ test('delete inactive version with confirmation, active and demo protected, pers
 test('history undo redo, title rename, delete and add persist in same slot',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  await page.locator('#block-b4').getByRole('button',{name:'큐 003 수정'}).click();const editor=page.getByRole('dialog',{name:'자막 편집'});
- await editor.getByRole('button',{name:'큐 삭제',exact:true}).click();await page.getByRole('dialog',{name:'큐 삭제 확인'}).getByRole('button',{name:'큐 삭제',exact:true}).click();
+ const footer=editor.locator('.cue-editor-actions'),remove=footer.getByRole('button',{name:'큐 삭제',exact:true}),cancel=footer.getByRole('button',{name:'취소',exact:true}),save=footer.getByRole('button',{name:'저장',exact:true});await expect(remove).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(cancel).toHaveCSS('background-color','rgba(0, 0, 0, 0)');const deleteBounds=await remove.boundingBox(),cancelBounds=await cancel.boundingBox(),saveBounds=await save.boundingBox();expect(deleteBounds.x+deleteBounds.width).toBeLessThan(cancelBounds.x);expect(cancelBounds.x+cancelBounds.width).toBeLessThan(saveBounds.x);await remove.click();await page.getByRole('dialog',{name:'큐 삭제 확인'}).getByRole('button',{name:'큐 삭제',exact:true}).click();
  await expect(page.locator('.live-label')).toContainText('/ 8');
  await page.getByRole('button',{name:'대본 관리'}).click();await page.getByRole('button',{name:'수정 이력 · Undo / Redo'}).click();const h=page.getByRole('dialog',{name:'수정 이력'});
  await h.getByRole('button',{name:'↶ 실행 취소'}).click();await expect(page.locator('.live-label')).toContainText('/ 9');await h.getByRole('button',{name:'↷ 다시 실행'}).click();await expect(page.locator('.live-label')).toContainText('/ 8');await h.getByRole('button',{name:'닫기'}).click();
@@ -787,7 +787,8 @@ test('unified cue editor offers one save and converts a cue without changing its
 test('unified editor saves width alone and preserves cue position',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  await page.locator('#block-b5').getByRole('button',{name:'큐 004 수정'}).click();const dlg=page.getByRole('dialog',{name:'자막 편집'});
- await dlg.getByRole('slider',{name:'좌우 자막 너비'}).fill('65');await dlg.getByRole('button',{name:'저장',exact:true}).click();await expect(dlg).toHaveCount(0);
+ const previews=dlg.locator('.cue-editor-preview');await expect(previews).toHaveAttribute('data-mode','single');await expect(previews.locator('.operator-caption-wrap')).toHaveCount(1);
+ await dlg.getByRole('slider',{name:'좌우 자막 너비'}).fill('65');await expect(previews).toHaveAttribute('data-mode','compare');await expect(previews.locator('.preview-frame').last()).toHaveAttribute('data-ratios','65:35');await dlg.getByRole('button',{name:'저장',exact:true}).click();await expect(dlg).toHaveCount(0);
  await page.locator('#block-b5 .block-text').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-ratios','65:35');await expect(page.locator('.live-label')).toContainText('004 / 9');
  await page.reload();await page.locator('#block-b5 .block-text').click();await expect(page.locator('.program-frame')).toHaveAttribute('data-ratios','65:35');
 });
@@ -934,4 +935,29 @@ test('passive notices share a centered stack and quick memo keeps original text,
  await dialog.getByRole('button',{name:/건너뛰기/}).click();await expect(dialog).toHaveCount(0);
  const bounds=await page.locator('.operator-notice-stack').boundingBox(),transport=await page.locator('.transport').boundingBox();expect(Math.abs(bounds.x+bounds.width/2-(await page.evaluate(()=>innerWidth))/2)).toBeLessThan(2);expect(bounds.y+bounds.height).toBeLessThanOrEqual(transport.y);
  await expect(page.locator('#block-b1 .error-mark')).toHaveText('1');await expect(program).toHaveText(original);await expect(page.locator('.live-label')).toContainText('001 / 9');
+});
+
+test('cue preview stays compact until caption, actor or category changes and restores on revert',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ await page.locator('#block-b4').getByRole('button',{name:'큐 003 수정'}).click();const dlg=page.getByRole('dialog',{name:'자막 편집'}),previews=dlg.locator('.cue-editor-preview'),frames=previews.locator('.monitor-caption'),lyric=dlg.getByRole('textbox',{name:'가사 1'}),actor=dlg.getByRole('combobox',{name:'배우 1'});
+ const original=await lyric.inputValue(),originalActor=await actor.inputValue(),progress=await page.locator('.live-label').textContent();
+ await expect(previews).toHaveAttribute('data-mode','single');await expect(frames).toHaveCount(1);await expect(previews).toContainText('화면 변경 없음');const width=(await frames.first().boundingBox()).width;
+ await lyric.fill('변경된 가사');await expect(previews).toHaveAttribute('data-mode','compare');await expect(frames).toHaveCount(2);await expect(previews.locator('.caption-cell').last()).toHaveText('변경된 가사');expect(Math.abs((await frames.first().boundingBox()).width-width)).toBeLessThan(1);await expect(dlg.locator('.cue-text-diff')).toBeVisible();
+ await lyric.fill(original);await expect(frames).toHaveCount(1);await expect(dlg.locator('.cue-text-diff')).toHaveCount(0);
+ await actor.fill('배우 B');await expect(frames).toHaveCount(2);await expect(previews.locator('.cue-preview-actors').last()).toHaveText('배우 B');await actor.fill(originalActor);await expect(frames).toHaveCount(1);
+ await dlg.getByRole('group',{name:'카테고리'}).getByRole('button',{name:'BLACK',exact:true}).click();await expect(frames).toHaveCount(2);await expect(frames.last()).toHaveAttribute('data-kind','black');
+ await dlg.getByRole('group',{name:'카테고리'}).getByRole('button',{name:'자막',exact:true}).click();await expect(frames).toHaveCount(1);await expect(page.locator('.live-label')).toHaveText(progress);
+ await dlg.getByRole('button',{name:'취소',exact:true}).click();await expect(dlg).toHaveCount(0);
+});
+
+test('operator editor secondary actions are consistent at laptop sizes and past marks reuse the flag',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ const assertSecondary=async button=>{await expect(button).toHaveClass(/editor-secondary-action/);await expect(button).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(button).toHaveCSS('border-top-color','rgba(0, 0, 0, 0)')};
+ await page.keyboard.press('ArrowRight');await page.keyboard.press('e');const memo=page.getByRole('dialog',{name:'오류 메모'});await assertSecondary(memo.getByRole('button',{name:/건너뛰기/}));await page.keyboard.press('Escape');await page.keyboard.press('ArrowRight');
+ const past=page.getByRole('button',{name:'이전 대본 큐 001'});await expect(past.locator('.error-mark.past-mark')).toHaveText('1');await expect(past.locator('.past-mark svg')).toHaveCount(1);await expect(past.locator('.past-mark')).toHaveAttribute('aria-label','리허설 오류 기록 1회');
+ await page.locator('#block-b4').getByRole('button',{name:'큐 003 수정'}).click();const editor=page.getByRole('dialog',{name:'자막 편집'});
+ for(const size of [{width:1280,height:720},{width:1440,height:900}]){
+  await page.setViewportSize(size);const cancel=editor.getByRole('button',{name:'취소',exact:true}),save=editor.getByRole('button',{name:'저장',exact:true});await assertSecondary(cancel);await save.scrollIntoViewIfNeeded();await expect(save).toBeInViewport();const box=await editor.locator('.modal').boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(size.width);expect(box.y+box.height).toBeLessThanOrEqual(size.height);
+ }
+ await editor.getByRole('button',{name:'취소',exact:true}).click();await page.getByRole('button',{name:/^관객 자막 스타일 \d+%$/}).click();const style=page.getByRole('dialog',{name:'자막 스타일 설정'});await assertSecondary(style.getByRole('button',{name:'취소',exact:true}));await style.getByRole('button',{name:'취소',exact:true}).click();await expect(page.locator('.live-label')).toContainText('001 / 9');
 });

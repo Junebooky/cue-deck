@@ -20,7 +20,7 @@ export default function QuickErrorMemo({note,onSave,onClose,error}){
    if(e.key==='Enter'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!composing.current&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(!e.repeat)save()}
   }}/>
   {error&&<p role="alert" className="import-error">{error}</p>}
-  <div className="review-actions quick-memo-actions"><span className="quick-memo-saved" title="오류 표시는 이미 저장되었습니다. 관객 화면 유지"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>오류 기록됨</span><button type="button" className="quick-memo-skip" onClick={onClose}>건너뛰기 <kbd>ESC</kbd></button><button type="submit" className="primary" aria-label="저장 · Enter">저장 <kbd aria-hidden="true">↵</kbd></button></div>
+  <div className="review-actions quick-memo-actions"><span className="quick-memo-saved" title="오류 표시는 이미 저장되었습니다. 관객 화면 유지"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>오류 기록됨</span><button type="button" className="editor-secondary-action" onClick={onClose}>건너뛰기 <kbd>ESC</kbd></button><button type="submit" className="primary" aria-label="저장 · Enter">저장 <kbd aria-hidden="true">↵</kbd></button></div>
   <small className="quick-memo-hint">Shift+Enter 줄바꿈 · 관객 화면 유지</small>
  </form>
 }

@@ -31,7 +31,7 @@ export default function CaptionWidthsDialog({guard,deck,initialIndex,overrides,s
  {singleActive?<p className="caption-fit-note">가사 있는 배우만 전체 너비로 표시합니다. 원본 동시 가창 정보와 저장된 열 설정은 유지됩니다.</p>:<><div className="width-actors">{frame.columns.map((c,i)=><span key={i}>{c.actor} · {ratios[i]}%</span>)}</div>
  {ratios.slice(0,-1).map((_,i)=>{const [min,max]=limits(ratios.length),before=ratios.slice(0,i).reduce((a,b)=>a+b,0),total=ratios[i]+ratios[i+1];return <label key={i}>경계 {i+1}<input type="range" aria-label={'열 경계 '+(i+1)} min={before+Math.max(min,total-max)} max={before+Math.min(max,total-min)} step={1} value={before+ratios[i]} disabled={blocked} onChange={e=>change(moveBoundary(ratios,i,Number(e.target.value)))}/></label>})}
  <div className="width-presets">{(ratios.length===2?[30,40,50,60,70].map(x=>[x,100-x]):[equalWidths(3)]).map(v=><button key={v.join(':')} disabled={blocked} onClick={()=>change(v)}>{v.join(':')}</button>)}</div>
- <div className="review-actions"><button disabled={busy||!dirty} onClick={()=>{setDraft(null);setDraftSet(false)}}>변경 취소</button><button className="primary" disabled={blocked||!dirty} onClick={save}>큐 너비 저장</button></div></>}</>}
+ <div className="review-actions"><button className="editor-secondary-action" disabled={busy||!dirty} onClick={()=>{setDraft(null);setDraftSet(false)}}>변경 취소</button><button className="primary" disabled={blocked||!dirty} onClick={save}>큐 너비 저장</button></div></>}</>}
  {!all.length&&<p>동시 가창 큐가 없습니다.</p>}
  </div>
 }

@@ -48,6 +48,10 @@ export default function CueEditor({confirmSource=false,guard,deck,frameId,settin
  const ratios=preview.kind==='overlap'&&validWidths(ratioDraft,preview.columns.length)?ratioDraft:null;
  const originalRatios=cueWidths(widths,frame);
  const ratioPatch=JSON.stringify(ratios)!==JSON.stringify(originalRatios)?{ratios}:{};
+ const previewSignature=JSON.stringify({category,kind:preview.kind,columns:preview.columns.map(c=>[c.actor,c.lines]),ratios,image:preview.kind==='image'?[image.path,image.fit,image.scale,image.x,image.y]:null});
+ const initialPreview=useRef(previewSignature);
+ const previewChanged=previewSignature!==initialPreview.current;
+ const previewActors=view=>['solo','overlap'].includes(view.kind)?view.columns.map(c=>c.actor).filter(Boolean).join(' / '):'';
  const selectCategory=value=>{if(!categories.includes(value)||disabled)return;setCategory(value);setLocalError('');setStart(own[0]);setCount(own.length)};
  const save=async()=>{if(disabled)return;setLocalError('');try{
   if(!trigger.trim()||trigger.length>4000)throw Error('송출 기준을 확인하세요.');
@@ -74,12 +78,12 @@ export default function CueEditor({confirmSource=false,guard,deck,frameId,settin
  {category==='place'&&<label>시간 · 장소<textarea rows={3} disabled={disabled} value={place} onChange={e=>setPlace(e.target.value)}/></label>}
  {category==='image'&&<ImageCueFields image={image} onChange={setImage} disabled={busy||checking} onBusy={setUploading}/>}
  {category==='black'&&<small className="muted">관객에게 검정 화면만 송출합니다.</small>}
- <div className="cue-editor-preview"><div><small>현재 송출</small><OperatorCaption view={originalView} exact scale={settings.style.scale} font={settings.style.font} ratios={cueWidths(widths,originalView)} typography={effectiveStyle(settings,frame)}/></div><div><small>수정 후 송출</small><OperatorCaption view={preview} exact scale={settings.style.scale} font={settings.style.font} ratios={ratios} typography={effectiveStyle(settings,preview)}/></div></div>
- <CueTextDiff before={originalView} after={preview}/>
+ <div className="cue-editor-preview" data-mode={previewChanged?'compare':'single'}><div><div className="cue-preview-label"><small>{previewChanged?'현재 송출':'송출 미리보기'}</small>{previewActors(originalView)&&<small className="cue-preview-actors" title={previewActors(originalView)}>{previewActors(originalView)}</small>}{!previewChanged&&<small className="cue-preview-unchanged">화면 변경 없음</small>}</div><OperatorCaption view={originalView} exact scale={settings.style.scale} font={settings.style.font} ratios={cueWidths(widths,originalView)} typography={effectiveStyle(settings,frame)}/></div>{previewChanged&&<div><div className="cue-preview-label"><small>수정 후 송출</small>{previewActors(preview)&&<small className="cue-preview-actors" title={previewActors(preview)}>{previewActors(preview)}</small>}</div><OperatorCaption view={preview} exact scale={settings.style.scale} font={settings.style.font} ratios={ratios} typography={effectiveStyle(settings,preview)}/></div>}</div>
+ {previewChanged&&<CueTextDiff before={originalView} after={preview}/>} 
  <details className="cue-editor-advanced" open={confirmSource||undefined}><summary>고급 설정 · 대본 연결</summary>
  {canMove?<><label>송출 위치 · 연결할 첫 대본 카드<select value={start} disabled={disabled} onChange={e=>{setStart(e.target.value);setCount(1)}}>{anchors.map(b=><option key={b.id} value={b.id}>{positions.get(b.id)+1} · {b.actor} · {b.text.slice(0,110)}</option>)}</select></label>{(isLyric||(frame.kind==='black'&&limit>1))&&<label>연결할 연속 카드 수<select disabled={disabled} value={count} onChange={e=>setCount(Number(e.target.value))}>{Array.from({length:limit},(_,i)=><option key={i} value={i+1}>{i+1}개</option>)}</select></label>}<div className="cue-editor-source">{consecutive.slice(0,count).map(b=><div key={b.id}>{b.text}</div>)}</div><small className="muted">같은 장면·넘버의 비어 있는 연속 카드만 연결할 수 있습니다.</small></>:<small className="muted">카테고리 변경 및 추가 큐는 기존 연결 위치를 유지합니다.</small>}
  <label>송출 기준<input value={trigger} disabled={disabled} onChange={e=>setTrigger(e.target.value)}/></label></details>
  {(localError||error)&&<p role="alert" className="import-error">{localError||error}</p>}
- <div className="review-actions"><button type="button" className="danger" disabled={disabled||deck.frames.length<=1} onClick={onDelete}>큐 삭제</button><button type="button" disabled={disabled} onClick={onClose}>취소</button><button type="button" className="primary" disabled={disabled} onClick={save}>{checking?'이미지 확인 중':'저장'}</button></div>
+ <div className="review-actions cue-editor-actions"><button type="button" className="cue-delete-action" aria-label="큐 삭제" title="큐 삭제" disabled={disabled||deck.frames.length<=1} onClick={onDelete}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg><span>삭제</span></button><button type="button" className="editor-secondary-action" disabled={disabled} onClick={onClose}>취소</button><button type="button" className="primary cue-save-action" disabled={disabled} onClick={save}>{checking?'이미지 확인 중':'저장'}</button></div>
  </div>
 }
