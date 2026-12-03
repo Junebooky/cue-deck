@@ -1,0 +1,23 @@
+# Document import — Phase 01
+Open 대본 가져오기 while off-air. Select PDF or DOCX, review original source evidence, export *.source.json. This is a separate artifact, not an importable performance package. No AI, network document upload, automatic activation, or playback changes. Source bytes remain local and are not saved by this screen; keep the original file. Evidence is not persisted until exported.
+- DOCX: body paragraphs, table/row/cell nesting, text runs, paragraph/character style IDs and direct formatting, partial inherited style evidence. Exact rendered typography, theme resolution, headers/footers, embedded objects, numbering, footnotes and tracked changes require review.
+- PDF: pages, native text items, transform, width, height, font references, line-end markers; reading order, color, bold and tables are not guaranteed. OCR is flagged but not implemented. CMaps and standard fonts are packaged locally.
+- Limits: 30 MB input, 20 MB selected Word XML, 500 PDF pages. Unsupported/ambiguous items need review. PDF worker/browser and Electron file loading must be tested before release.
+- Next: profile analysis, human confirmation, deterministic cue compiler and revision reconciliation. Never pass unapproved evidence into Live.
+
+## Phase 02 foundation
+Rule confirmation is integrated in the import dialog. Only detected format patterns are shown; suggestions are local heuristics, not AI. No rule is applied until explicitly selected; ambiguous, conflicting, OCR-required and unmatched rows remain review-only. Profiles are saved by explicit work name in local browser/Electron storage and selected manually for reuse. Exported evidence includes the confirmed profile and candidate assignments. No approved performance package is generated. External AI/provider, secure opt-in and PDF rendered style evidence remain separate future work.
+
+## Phase 03 foundation: classification review
+Unresolved rows are listed first, with an all-rows filter to correct profile matches. Blank paragraphs stay in source evidence but do not require semantic classification. OCR placeholders block approval. Manual overrides retain source IDs and text; editing or changing a profile invalidates approval. Evidence export includes draft or classification-approved annotations, never a playable package. Review state is session-local until export; no automatic activation. AI provider integration and deterministic subtitle compilation are not implemented in this step.
+
+## Phase 03: caption draft compiler
+After classification approval, the same modal opens a caption preparation view. Explicit per-row actor, mode and literal source substring are required; solo and same-paragraph two-lane overlap supported. Each row splits into at most two authored lines per frame. Drama/NAR remain existing reader-only BLACK holds. Export is a validated v1 draft-rehearsal package, not auto-activation. Multi-frame source rows retain their exact original paragraph and legacy anchors; exact multi-frame source membership, cross-row/table duets, automatic actor continuity and cross-paragraph grouping remain open. The compiler cannot infer live timing. No external AI call is implemented. Source identity currently uses document hash; revision reconciliation is deferred. Draft state is session-local.
+
+The caption editor focuses on one source row at a time (pending/all), offers an immediate preview via the same frame generator used by export, and advances after explicit confirmation. No separate editor dashboard.
+
+## Local cast picker and consecutive solo grouping
+Reuse the established ActorPicker for both singer fields. Candidates come from labelled lyric/dialogue source lines and confirmed manual names; unlabelled cast lists and unusual styles may need manual input. Adjacent approved Word body one-line solo rows with matching actors can share a two-line cue, with explicit sourceBlockIds. Never group across tables, PDF rows, different actors, non-lyric/blank rows or a manual separation. Final preview/export reflects grouped frames; per-row edit preview remains local. External LLM API integration is deferred by request; no provider/key/settings or network calls added.
+
+## AI-first analysis contract (P01–P04)
+The existing source export includes `analysisRequest` when the original SHA-256 is available. The request contains the versioned Master Rules and extracted source rows. See [AI analysis contract](ai-analysis.md). This is preparation for a provider-independent two-stage question/answer and classification protocol. No external provider is called, and the application does not yet import AI responses through UI or compile them automatically. The validated result is an unapproved draft.
