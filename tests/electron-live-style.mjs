@@ -47,5 +47,19 @@ try{
  app=await launch();const reopened=await app.firstWindow();
  await reopened.waitForFunction(async()=> (await window.deckAPI.state()).captionSettings?.style.scale===50);
  const persisted=await reopened.evaluate(()=>window.deckAPI.state());assert.equal(persisted.captionSettings.style.yOffset,-15);
- console.log('Electron live style: '+(separate?'external audience window':'single-display PROGRAM')+' preview, rollback, save and restart passed');
+ const targets=await reopened.evaluate(()=>window.deckAPI.displays()),display=targets.find(d=>!d.operator)??targets[0];
+ await reopened.evaluate(id=>window.deckAPI.start(id),display.id);
+ await reopened.waitForFunction(async()=>{const s=await window.deckAPI.state();return s.output.open&&s.output.ready});
+ await reopened.evaluate(()=>window.deckAPI.command({type:'GO',index:2}));
+ await reopened.waitForFunction(async()=> (await window.deckAPI.state()).output.ready);
+ await app.evaluate(({screen},id)=>screen.emit('display-removed',{}, {id}),display.id);
+ const disconnected=await reopened.evaluate(()=>window.deckAPI.state());assert.equal(disconnected.output.open,false);assert.equal(disconnected.state.blackout,true);assert.equal(disconnected.state.index,2);assert.match(disconnected.output.error,/연결이 해제/);
+ await reopened.evaluate(id=>window.deckAPI.start(id,true),display.id);
+ await reopened.waitForFunction(async()=>{const s=await window.deckAPI.state();return s.output.open&&s.output.ready});
+ const recovered=await reopened.evaluate(()=>window.deckAPI.state());assert.equal(recovered.state.index,2);assert.equal(recovered.state.blackout,true);
+ await reopened.evaluate(()=>window.deckAPI.command({type:'RESTORE'}));await reopened.waitForFunction(async()=> (await window.deckAPI.state()).output.ready);
+ await app.evaluate(({BrowserWindow})=>{const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('mode=operator'));w.webContents.emit('render-process-gone',{}, {reason:'crashed',exitCode:1})});
+ const failed=await reopened.evaluate(()=>window.deckAPI.state());assert.equal(failed.output.open,false);assert.equal(failed.output.ready,false);assert.equal(failed.state.index,2);assert.equal(failed.state.blackout,true);assert.match(failed.output.error,/운영자 화면 렌더러 오류/);
+ assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL().includes('mode=audience')).length),0);
+ console.log('Electron live style: '+(separate?'external audience window':'single-display PROGRAM')+' preview, rollback, save and restart passed; simulated disconnect, black recovery and operator renderer failure passed');
 }finally{await app?.close();await rm(profile,{recursive:true,force:true})}

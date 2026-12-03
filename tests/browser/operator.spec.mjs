@@ -961,3 +961,15 @@ test('operator editor secondary actions are consistent at laptop sizes and past 
  }
  await editor.getByRole('button',{name:'취소',exact:true}).click();await page.getByRole('button',{name:/^관객 자막 스타일 \d+%$/}).click();const style=page.getByRole('dialog',{name:'자막 스타일 설정'});await assertSecondary(style.getByRole('button',{name:'취소',exact:true}));await style.getByRole('button',{name:'취소',exact:true}).click();await expect(page.locator('.live-label')).toContainText('001 / 9');
 });
+
+test('initial state failure never enables cue controls using fallback deck; valid state event restores controls',async({page})=>{
+ const {demo}=await import('../../src/demo.mjs');
+ await page.addInitScript(deck=>{
+  window.playbackCalls=0;window.startCalls=0;let listener;
+  window.deckAPI={state:async()=>{throw Error('대본 상태 읽기 실패 테스트')},onState:fn=>{listener=fn;return()=>{}},command:async()=>{window.playbackCalls++},displays:async()=>{window.startCalls++;return []}};
+  window.recoverLibrary=()=>listener({revision:1,deck,state:{index:-1,blackout:false,opening:true,sequence:0},active:'demo',versions:[{id:'demo',title:deck.title,revision:deck.revision,count:deck.frames.length}],output:{open:false,ready:false}});
+ },demo);
+ await page.goto('/');await expect(page.getByRole('alert')).toContainText('대본 상태 읽기 실패 테스트');await expect(page.getByRole('button',{name:'대본 관리'})).toBeDisabled();await expect(page.getByRole('button',{name:'▶ 공연 시작'})).toBeDisabled();await expect(page.getByRole('button',{name:'다음 대본 단계',exact:true})).toBeDisabled();
+ await page.keyboard.press('ArrowRight');await page.keyboard.press('Space');await page.keyboard.press('b');await page.locator('#block-b4 .block-text').click();expect(await page.evaluate(()=>[window.playbackCalls,window.startCalls])).toEqual([0,0]);
+ await page.evaluate(()=>window.recoverLibrary());await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await expect(page.getByRole('alert')).toHaveCount(0);
+});
