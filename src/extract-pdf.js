@@ -17,6 +17,6 @@ export async function extractPdf(bytes,onProgress=()=>{}){
    const p=await doc.getPage(n);const content=await p.getTextContent({disableNormalization:true});
    pages.push(pdfPageEvidence(n,p.getViewport({scale:1}),content));p.cleanup();
   }
-  return {type:'pdf',pages,warnings:['PDF 텍스트 및 좌표는 보존하지만 읽는 순서·표 구조·굵기·색상은 확정하지 않습니다. 원본 화면과 대조해야 합니다.',...(pages.some(p=>p.needsOCR)?['텍스트가 없는 페이지가 있습니다. OCR 또는 텍스트 PDF가 필요합니다.']:[])]};
+  return {type:'pdf',pages,warnings:['PDF 텍스트·좌표·글꼴 참조와 크기 단서를 보존합니다. 읽기 순서·가창 관계·굵기·색상은 확정하지 않으므로 원본 화면과 대조해야 합니다.',...(pages.some(p=>p.needsOCR)?['텍스트가 없는 페이지가 있습니다. OCR 또는 텍스트 PDF가 필요합니다.']:[])]};
  }finally{await task.destroy()}
 }

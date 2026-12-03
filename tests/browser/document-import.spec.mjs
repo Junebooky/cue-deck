@@ -238,3 +238,18 @@ test('PDF source navigation jumps pages and item selection resolves repeated lyr
  const size=await canvas.boundingBox();await canvas.click({position:{x:80/612*size.width,y:(792-228)/792*size.height}});await expect(toolbar).toContainText('p.1');await expect(dialog.locator('.draft-preview>small').first()).toContainText('1 / 2');await expect(overlays).toHaveCount(1);await dialog.getByLabel('원본 연동').uncheck();await expect(overlays).toHaveCount(0);
  await dialog.getByRole('button',{name:'닫기',exact:true}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
 });
+
+test('review compiles confirmed multi-paragraph Word vocal lanes and preserves blank alignment',async({page})=>{
+ const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main',p=t=>'<w:p><w:r><w:t>'+t+'</w:t></w:r></w:p>';
+ const body='<w:tbl><w:tblGrid><w:gridCol/><w:gridCol/></w:tblGrid><w:tr><w:tc>'+p('첫째')+p('둘째')+p('셋째')+'</w:tc><w:tc>'+p('다른')+'<w:p/>'+p('마지막')+'</w:tc></w:tr></w:tbl>';
+ const file={name:'lanes.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(zipSync({'word/document.xml':strToU8('<w:document xmlns:w="'+ns+'"><w:body>'+body+'</w:body></w:document>')}))};
+ const {dialog,request}=await importLinkedFixture(page,file,r=>r.text.trim()?{...soloRow(r),parts:[{start:0,end:r.text.length,role:'caption',actor:r.tablePath[0].cell===0?'지수':'범두'}]}:{id:r.id,kind:'blank'});
+ expect(request.documentStructure.tables[0].rows[0].cells.map(c=>c.rowIds.length)).toEqual([3,3]);
+ await expect(dialog.getByRole('status').first()).toContainText('1개 확인 필요');await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toHaveCount(0);
+ const viewer=dialog.getByRole('region',{name:'Word 원본 뷰어'});await expect(viewer).toBeVisible();
+ await dialog.getByLabel('표 가창 방식').selectOption('overlap');await dialog.getByRole('button',{name:'확인',exact:true}).click();
+ await expect(dialog.getByRole('status').first()).toContainText('2개 송출 큐');await expect(dialog.locator('.preview-frame')).toHaveAttribute('data-kind','overlap');await expect(viewer.locator('.word-source-highlight')).toHaveText(['첫째','둘째','다른']);
+ await dialog.getByRole('button',{name:'다음 검수 항목'}).click();await expect(viewer.locator('.word-source-highlight')).toHaveText(['셋째','마지막']);
+ await dialog.getByLabel('전체 대본과 송출 순서를 확인했습니다.').check();const [download]=await Promise.all([page.waitForEvent('download',{timeout:8000}),dialog.getByRole('button',{name:'공연 JSON 내보내기'}).click()]);const deck=JSON.parse(await readFile(await download.path(),'utf8'));
+ expect(deck.frames.map(f=>f.columns.map(c=>c.lines))).toEqual([[['첫째','둘째'],['다른','']],[['셋째'],['마지막']]]);expect(deck.blocks[0].sourceRef.rowIds).toEqual(request.rows.map(r=>r.id));await dialog.getByRole('button',{name:'닫기',exact:true}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
+});

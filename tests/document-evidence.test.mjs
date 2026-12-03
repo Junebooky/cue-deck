@@ -8,7 +8,7 @@ test('file signature is checked independently of extension',()=>{
 });
 test('PDF evidence retains order and coordinates, never invents formatting',()=>{
  const p=pdfPageEvidence(2,{width:600,height:800,rotation:0},{styles:{f:{fontFamily:'serif'}},items:[{str:'가사 ',fontName:'f',transform:[1,0,0,1,10,20],hasEOL:false},{str:'대사',hasEOL:true}]});
- assert.equal(p.items[0].bold,null);assert.equal(p.items[0].color,null);assert.deepEqual(p.items[0].transform,[1,0,0,1,10,20]);assert.equal(pdfLines(p)[0].text,'가사 대사');assert.equal(p.needsOCR,false);
+ assert.equal(p.items[0].fontSizeHint,1);assert.equal(p.items[0].bold,null);assert.equal(p.items[0].color,null);assert.deepEqual(p.items[0].transform,[1,0,0,1,10,20]);assert.equal(pdfLines(p)[0].text,'가사 대사');assert.equal(p.needsOCR,false);
  const empty=pdfPageEvidence(3,{width:1,height:1},{styles:{},items:[]});assert.equal(empty.needsOCR,true);assert.match(evidenceRows({type:'pdf',pages:[empty]})[0].text,/OCR/);
 });
 test('Word nested table evidence preserves order and exact paragraph text',()=>{
