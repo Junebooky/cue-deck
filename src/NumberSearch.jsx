@@ -4,11 +4,13 @@ const num=i=>String(i+1).padStart(3,'0');
 export default function NumberSearch({deck,busy,onLocate,error}){
  const [query,setQuery]=useState('');
  const numbers=useMemo(()=>buildNumbers(deck),[deck]),rows=searchNumbers(numbers,query);
+ const groups=[];for(const row of rows){const last=groups.at(-1);if(last?.act===row.act)last.rows.push(row);else groups.push({act:row.act,rows:[row]})}
+ const reason=n=>n.catalogOnly?'목차에만 있음 · 송출 위치 미확정':'송출 가사 없음 · 이동 불가';
  return <div className="number-search">
- <p>넘버를 선택하면 첫 가사 카드로 바로 이동합니다. 카드 클릭 시 즉시 송출되며, 검색만으로는 관객 화면이 바뀌지 않습니다.</p>
+ <p className="number-search-hint">넘버 선택 · 대본 위치 이동 (송출 유지)</p>
  <input autoFocus type="search" aria-label="넘버 제목 또는 번호 검색" placeholder="넘버 제목 또는 M번호" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();const first=rows.find(n=>n.first!==null);if(first&&!busy)onLocate(first.first)}}}/>
- <div className="muted">검색 결과 {rows.length}개 · 전체 {numbers.length}개</div>
- <div className="number-results">{rows.map(n=><button key={n.key} disabled={busy||n.first===null} onClick={()=>onLocate(n.first)}><b>{n.label}</b><small>ACT {n.act} · {n.scene}</small><span>{n.first===null?(n.catalogOnly?'목차에만 있음 · 송출 위치 미확정':'송출 가사 없음 · 이동 불가'):'CUE '+num(n.first)+' 위치로 이동 · 가사 큐 '+n.count+'개'}</span></button>)}</div>
+ <div className="number-search-count" role="status">{rows.length} / {numbers.length}개</div>
+ <div className="number-results">{groups.map((g,i)=><section className="number-result-group" key={g.act+':'+i}><h3>ACT {String(g.act).padStart(2,'0')}</h3>{g.rows.map(n=><button key={n.key} disabled={busy||n.first===null} title={n.scene+' · '+(n.first===null?reason(n):'가사 큐 '+n.count+'개')} aria-label={n.label+' · '+(n.first===null?reason(n):'CUE '+num(n.first)+' 위치로 이동 · 가사 큐 '+n.count+'개')} onClick={()=>onLocate(n.first)}><b>{n.label}</b><span className="number-result-target">{n.first===null?reason(n):'CUE '+num(n.first)}</span>{n.first!==null&&<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>}</button>)}</section>)}</div>
  {!rows.length&&<p>일치하는 넘버가 없습니다.</p>}
  {error&&<p role="alert">{error}</p>}
  </div>
