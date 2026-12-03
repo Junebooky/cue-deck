@@ -57,3 +57,16 @@ test('review keeps raw text, permits correction, and exports only classification
  await dialog.getByRole('button',{name:'이전'}).click();await dialog.getByRole('button',{name:'검수하기'}).click();await expect(dialog.getByRole('button',{name:'분류 확정'})).toBeEnabled();await dialog.getByRole('button',{name:'분류 확정'}).click();
  await expect(dialog.getByRole('status')).toContainText('분류 확정');await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
 });
+
+test('explicitly confirmed source captions export a rehearsal package without live activation',async({page})=>{
+ const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ const xml='<w:document xmlns:w="'+ns+'"><w:body><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>지수: 한 줄</w:t><w:br/><w:t>두 줄</w:t></w:r></w:p></w:body></w:document>';
+ const file={name:'caption.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(zipSync({'word/document.xml':strToU8(xml)}))};
+ await page.goto('/');await page.getByRole('button',{name:'대본 가져오기'}).click();const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});await dialog.getByLabel('원본 대본 파일').setInputFiles(file);
+ await dialog.getByRole('button',{name:'규칙 확인'}).click();await dialog.getByLabel('작품 이름').fill('자막 테스트');await dialog.getByLabel('굵은 글씨').selectOption('lyric');await dialog.getByRole('button',{name:'규칙 저장'}).click();
+ await dialog.getByRole('button',{name:'검수하기'}).click();await dialog.getByRole('button',{name:'분류 확정'}).click();await dialog.getByRole('button',{name:'자막 제작'}).click();
+ await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toBeDisabled();await dialog.getByLabel('b-1 가창 방식').selectOption('solo');await dialog.getByRole('button',{name:'확인',exact:true}).click();
+ await expect(dialog.locator('.preview-frame')).toHaveAttribute('data-kind','solo');await dialog.getByLabel('원문과 송출 순서, 가창 방식을 최종 확인했습니다.').check();
+ const download=page.waitForEvent('download');await dialog.getByRole('button',{name:'공연 JSON 내보내기'}).click();expect((await download).suggestedFilename()).toBe('caption.cuedeck.json');
+ await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
+});
