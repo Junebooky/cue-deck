@@ -466,3 +466,12 @@
 .unified-cue-editor>.cue-editor-actions .cue-cancel-action{background:transparent;border-color:transparent;color:#b8c4d4}
 .unified-cue-editor>.cue-editor-actions .cue-cancel-action:hover:not(:disabled){background:#292e37;color:#e8ebf0}
 .unified-cue-editor>.cue-editor-actions .cue-save-action{min-width:88px;padding-inline:24px;border-radius:7px}
+
+/* Preserve 16:9 and the same preview width in both modes; only reveal comparison when needed. */
+.unified-cue-editor .cue-editor-preview>div{min-width:0}
+.unified-cue-editor .cue-editor-preview[data-mode=single]>div{grid-column:1/-1;width:calc((100% - 12px)/2);justify-self:center}
+.unified-cue-editor .cue-preview-label{display:flex;align-items:center;gap:6px;min-width:0;min-height:18px;margin-bottom:5px}
+.unified-cue-editor .cue-preview-label small{margin:0;white-space:nowrap;font-size:11px}
+.unified-cue-editor .cue-preview-actors{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.unified-cue-editor .cue-preview-unchanged{margin-left:auto!important;font-size:10px!important;color:#9da7b8;flex:none}
+.unified-cue-editor .cue-editor-preview[data-mode=compare]>div:last-child .monitor-caption{border-color:#789bdd}
