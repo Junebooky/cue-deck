@@ -393,6 +393,7 @@
    Coarse-pointer devices retain the existing visible controls. */
 @media (hover:hover) and (pointer:fine){
  .console:not(.performance-focus) .script-scroll :is(.cue-edit-icon,.insert-plus){opacity:0}
+ .console:not(.performance-focus) .script-scroll .cue-group:is(:hover,:focus-within)>.cue-group-header .cue-edit-icon,
  .console:not(.performance-focus) .script-scroll :is(.block,.cue-group-header,.cue-group-extra,.opening-script-card):is(:hover,:focus-within) :is(.cue-edit-icon,.insert-plus),
  .console:not(.performance-focus) .script-scroll :is(.cue-edit-icon,.insert-plus):is(:hover,:focus-visible,[aria-expanded=true]){opacity:1}
 }

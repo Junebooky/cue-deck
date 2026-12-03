@@ -19,7 +19,7 @@ test('direct card click sends immediately and resumes sequential preview, black 
  await expect(page.locator('.monitors .monitor-caption').first().locator('.caption-cell')).toHaveCount(4);
  const black=page.locator('.transport-black'),bounds=await black.boundingBox();await expect(black).toHaveAttribute('data-action','black');
  await page.getByRole('button',{name:'BLACK',exact:true}).click();await expect(page.locator('.program-frame .caption-cell')).toHaveCount(0);
- await expect(black).toHaveAttribute('data-action','restore');await expect(black).toHaveCSS('background-color','rgb(48, 69, 96)');const restoredBounds=await black.boundingBox();expect(restoredBounds).toEqual(bounds);
+ await expect(black).toHaveAttribute('data-action','restore');await page.locator('.brand').hover();await expect(black).toHaveCSS('background-color','rgb(48, 69, 96)');const restoredBounds=await black.boundingBox();expect(restoredBounds).toEqual(bounds);
  await page.getByRole('button',{name:'RESTORE',exact:true}).click();await expect(page.locator('.program-frame .caption-cell')).toHaveCount(4);await expect(black).toHaveAttribute('data-action','black');
  await go(page).click();await expect(page.locator('.live-label')).toContainText('005 / 9');
 });
@@ -872,7 +872,7 @@ test('performance reader removes duplicate group metadata but retains cue status
 test('reader edit and insertion affordances reveal on hover or focus without changing layout or sending',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  const card=page.locator('#block-b4'),edit=card.getByRole('button',{name:'큐 003 수정'}),plus=card.locator('.insert-plus'),progress=page.locator('.live-label');
- await page.locator('.brand').hover();await expect(edit).toHaveCSS('opacity','0');await expect(plus).toHaveCSS('opacity','0');
+ await card.scrollIntoViewIfNeeded();await page.locator('.brand').hover();await expect(edit).toHaveCSS('opacity','0');await expect(plus).toHaveCSS('opacity','0');
  const before=await card.boundingBox(),current=await progress.textContent();
  await card.hover();await expect(edit).toHaveCSS('opacity','1');await expect(plus).toHaveCSS('opacity','1');expect(await card.boundingBox()).toEqual(before);
  await page.locator('.brand').hover();await edit.focus();await expect(edit).toHaveCSS('opacity','1');await edit.press('Enter');await expect(page.getByRole('dialog',{name:'자막 편집'})).toBeVisible();await page.keyboard.press('Escape');await expect(page.getByRole('dialog',{name:'자막 편집'})).toHaveCount(0);
