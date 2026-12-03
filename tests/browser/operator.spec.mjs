@@ -42,7 +42,7 @@ test('invalid JSON import leaves active revision intact',async({page})=>{
  await expect(page.locator('.import-error')).toContainText('잘못된 공연 데이터 형식');await expect(page.locator('.version')).toHaveCount(1);
 });
 test('cue kind remains visible when next or live, and program lamp animates only in operator view',async({page})=>{
- await page.goto('/');await expect(page.locator('.program-lamp')).toHaveCSS('animation-name','program-pulse');await expect(page.getByRole('button',{name:'큐 001 직접 송출'})).toContainText('PLACE');await expect(page.getByRole('button',{name:'큐 001 직접 송출'})).toContainText('NEXT');
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await expect(page.getByRole('button',{name:'다음 대본 단계',exact:true})).toBeEnabled();await expect(page.locator('.program-lamp')).toHaveCSS('animation-name','program-pulse');await expect(page.getByRole('button',{name:'큐 001 직접 송출'})).toContainText('PLACE');await expect(page.getByRole('button',{name:'큐 001 직접 송출'})).toContainText('NEXT');
  await go(page).click();await expect(page.getByRole('button',{name:'큐 002 직접 송출'})).toContainText('BLACK');await expect(page.getByRole('button',{name:'큐 002 직접 송출'})).toContainText('NEXT');await expect(page.locator('.block.dialogue .block-kind').first()).toHaveText('드라마');
  await page.goto('/?mode=audience');await expect(page.locator('.program-lamp')).toHaveCount(0);
 });
@@ -500,6 +500,12 @@ test('right arrow button forecasts the actual next arrow even when canonical pre
  await expect(hint).toHaveAttribute('data-kind','place');
  await page.locator('#block-b4 .block-text').click();await expect(program).toHaveAttribute('data-kind','solo');
  await expect(preview).toHaveAttribute('data-kind','overlap');await expect(hint).toContainText('BLACK · 드라마');
+ const nextButton=page.getByRole('button',{name:'다음 대본 단계',exact:true});
+ for(const viewport of [{width:1280,height:720},{width:1440,height:900}]){
+  await page.setViewportSize(viewport);await expect(nextButton).toHaveCSS('flex-direction','row');await expect(hint.locator('strong')).toHaveCSS('font-size','13px');
+  const icon=await nextButton.locator('svg').boundingBox(),label=await hint.boundingBox(),button=await nextButton.boundingBox();
+  expect(icon.x+icon.width).toBeLessThan(label.x);expect(Math.abs(icon.y+icon.height/2-label.y-label.height/2)).toBeLessThanOrEqual(2);expect(label.x+label.width).toBeLessThanOrEqual(button.x+button.width);await expect(page.locator('.transport button')).toHaveCount(4);
+ }
  await page.keyboard.press('ArrowRight');await expect(program).toHaveAttribute('data-kind','black');await expect(hint).toContainText('BLACK · NAR');
  await page.keyboard.press('ArrowRight');await expect(hint).toHaveAttribute('data-kind','lyric');await expect(program).toHaveAttribute('data-kind','black');
  await page.keyboard.press('ArrowRight');await expect(program).toHaveAttribute('data-kind','overlap');await expect(hint).toContainText('BLACK · 드라마');await expect(preview).toHaveAttribute('data-kind','black');
