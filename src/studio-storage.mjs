@@ -2,6 +2,7 @@ import {buildAnalysisRequest,validateQuestions,confirmAnalysisAnswers,validateAn
 import {analysisReviewItems} from './analysis-compiler.mjs';
 import {retainDecisions} from './analysis-flow.mjs';
 import {cleanProfile,updateProfile} from './studio-patterns.mjs';
+import {originalKey,verifyOriginal,retainedOriginalKeys} from './studio-original.mjs';
 export const STUDIO_DB='cue-deck-studio-v1';
 const KEY='workspace',PROFILES='ai-profiles';
 const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
@@ -63,20 +64,29 @@ async function transaction(mode,action,key=KEY){
 // Serialize this renderer's pending writes; optimistic generation protects other tabs.
 let queue=Promise.resolve();
 export function loadStudioDraft(){return queue.then(()=>transaction('readonly',record=>recoverStudioRecord(record)))}
-function enqueueWrite(snapshot,getGeneration,onGeneration){
+function enqueueWrite(snapshot,getGeneration,onGeneration,getOriginal){
  const operation=queue.then(async()=>{
+  const blob=getOriginal?.();
+  if(blob)await verifyOriginal(snapshot.evidence,blob);
   const result=await transaction('readwrite',(record,store)=>{
-   const next=nextStudioRecord(record,snapshot,getGeneration());store.put(next,KEY);
+   const next=nextStudioRecord(record,snapshot,getGeneration());
+   if(blob)store.put(blob,originalKey(snapshot.evidence.source.sha256));
+   const keep=new Set(retainedOriginalKeys(next));
+   for(const key of retainedOriginalKeys(record))if(!keep.has(key))store.delete(key);
+   store.put(next,KEY);
    return {generation:next.generation,snapshot:next.current,recovered:false};
   });
-  onGeneration?.(result.generation);return result;
+  onGeneration?.(result.generation,blob);return result;
  });
  queue=operation.catch(()=>{});return operation;
 }
 export function saveStudioDraft(snapshot,expectedGeneration){return enqueueWrite(snapshot,()=>expectedGeneration)}
 export function createStudioWriter(initialGeneration){
- let generation=initialGeneration;
- return snapshot=>enqueueWrite(snapshot,()=>generation,next=>{generation=next});
+ let generation=initialGeneration,lastBlob=null,lastHash=null;
+ return (snapshot,blob)=>enqueueWrite(snapshot,()=>generation,(next,stored)=>{generation=next;if(stored){lastBlob=stored;lastHash=snapshot.evidence.source.sha256}else if(lastHash!==snapshot.evidence.source.sha256){lastBlob=null;lastHash=null}},()=>blob&&(blob!==lastBlob||lastHash!==snapshot.evidence.source.sha256)?blob:null);
+}
+export function loadStudioOriginal(evidence){
+ return queue.then(()=>transaction('readonly',blob=>blob??null,originalKey(evidence.source.sha256))).then(blob=>blob?verifyOriginal(evidence,blob):null);
 }
 
 export function loadAIProfiles(){return queue.then(()=>transaction('readonly',value=>(Array.isArray(value)?value:[]).map(cleanProfile).filter(Boolean),PROFILES))}
