@@ -176,7 +176,13 @@ test('Word viewer preserves formatting, merged and blank cells, nested table and
  await dialog.getByLabel('원본 대본 파일').setInputFiles(file);await dialog.getByText('원본 Word 보기',{exact:true}).click();
  const viewer=dialog.getByRole('region',{name:'Word 원본 뷰어'}),paper=viewer.locator('.word-original-paper'),richRun=viewer.locator('[data-source-row-id="b-1"] span');
  await expect(richRun).toHaveText('강조 가사');await expect(richRun).toHaveCSS('font-weight','700');await expect(richRun).toHaveCSS('font-style','italic');await expect(richRun).toHaveCSS('color','rgb(192, 32, 48)');await expect(richRun).toHaveCSS('text-decoration-line','underline');await expect(richRun.locator('..')).toHaveCSS('text-align','center');
- const merged=viewer.locator('td[rowspan="2"][colspan="2"]');await expect(merged).toContainText('왼쪽 가사');await expect(merged.locator('[data-source-row-id="b-2-r2c1-1"]')).toHaveCount(1);await expect(viewer.locator('[data-source-row-id="b-2-r2c2-1"]')).toHaveCount(1);
+ const merged=viewer.locator('td[rowspan="2"][colspan="2"]');await expect(merged).toContainText('왼쪽 가사');
+ // The original extractor counts tcPr in the physical child index. Test the
+ // actual source row IDs from the evidence, not invented paragraph ordinals.
+ await openManual(dialog);const [sourceDownload]=await Promise.all([page.waitForEvent('download',{timeout:8000}),dialog.getByRole('button',{name:'원본 분석 JSON 내보내기'}).click()]);const source=JSON.parse(await readFile(await sourceDownload.path(),'utf8'));const rows=source.analysisRequest.rows;
+ const continuation=rows.find(r=>r.tablePath?.[0]?.tableId==='b-2'&&r.tablePath[0].row===1&&r.tablePath[0].cell===0),blank=rows.find(r=>r.tablePath?.[0]?.tableId==='b-2'&&r.tablePath[0].row===1&&r.tablePath[0].cell===1);
+ expect(continuation.text).toBe('');expect(blank.text).toBe('');await expect(merged.locator('[data-source-row-id="'+continuation.id+'"]')).toHaveCount(1);await expect(viewer.locator('[data-source-row-id="'+blank.id+'"]')).toHaveCount(1);
+ await dialog.locator('.document-manual summary').first().click();
  await expect(viewer.locator('td[colspan="3"] table')).toContainText('중첩 가사');await expect(viewer.locator('.word-layout-warning')).toHaveCount(0);
  await viewer.getByRole('button',{name:'Word 확대'}).click();await expect(paper).toHaveAttribute('data-zoom','125');await viewer.getByRole('button',{name:'Word 페이지 너비 맞춤'}).click();await expect(paper).toHaveAttribute('data-zoom','100');
  await dialog.getByRole('button',{name:'AI 대본 제작'}).click();await expect(dialog.getByTestId('studio-save-status')).toHaveText('저장됨');await dialog.getByRole('button',{name:'닫기'}).click();
