@@ -143,7 +143,7 @@ test('E records active cue and READ without altering playback, ignores repeat an
  await page.keyboard.down('e');await page.keyboard.down('e');await page.keyboard.up('e');await expect(page.locator('#block-b1 .error-mark')).toHaveText('2');await memo.press('Escape');await page.keyboard.press('Control+z');await expect(page.locator('#block-b1 .error-mark')).toHaveText('1');
  await page.keyboard.press('ArrowRight');await expect(page.locator('#block-b2')).toHaveClass(/reading-hold/);await page.keyboard.press('e');await expect(page.locator('#block-b2 .error-mark')).toHaveText('1');await expect(page.locator('.program-frame .caption-cell')).toHaveCount(0);await expect(memo).toBeFocused();await memo.fill('내레이션 확인');await memo.press('Enter');
  await page.getByRole('textbox',{name:'대사 · 가사 검색'}).fill('e');await page.keyboard.press('e');await expect(page.locator('#block-b2 .error-mark')).toHaveText('1');
- await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();await expect(page.locator('.note-item')).toHaveCount(2);await expect(page.locator('.note-item').first().locator('textarea').last()).toHaveValue('장소 표시 지연');await expect(page.locator('.note-item').last().locator('textarea').last()).toHaveValue('내레이션 확인');await page.locator('.note-item').last().getByRole('checkbox').check();await page.reload();await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();await expect(page.locator('.note-item')).toHaveCount(2);await expect(page.locator('.note-item').last().locator('textarea').last()).toHaveValue('내레이션 확인');await expect(page.locator('.note-item').last().getByRole('checkbox')).toBeChecked();
+ await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();await expect(page.locator('.note-item')).toHaveCount(2);await expect(page.locator('.note-item').first().locator('.note-memo-display')).toHaveText('장소 표시 지연');await expect(page.locator('.note-item').last().locator('.note-memo-display')).toHaveText('내레이션 확인');await page.locator('.note-item').last().getByRole('checkbox').check();await page.reload();await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();await expect(page.locator('.note-item')).toHaveCount(2);await expect(page.locator('.note-item').last().locator('.note-memo-display')).toHaveText('내레이션 확인');await expect(page.locator('.note-item').last().getByRole('checkbox')).toBeChecked();
 });
 
 test('B/E physical keys work on focused buttons, Korean layout and Ctrl aliases; protected input and repeat',async({page})=>{
@@ -358,7 +358,7 @@ test('quick E memo appends repeated reasons, protects typing and preserves curre
  await expect(page.locator('#block-b1 .error-mark')).toHaveText('2');
  await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();
  await expect(page.locator('.note-item')).toHaveCount(1);
- await expect(page.locator('.note-item textarea').last()).toHaveValue('첫 오류\nbe\n두 번째 오류');
+ await expect(page.locator('.note-item .note-memo-display').last()).toHaveText('첫 오류\nbe\n두 번째 오류');
 });
 
 test('visual cue edits save repeatedly in one imported library slot, persist and search new captions',async({page})=>{
@@ -417,7 +417,7 @@ test('history undo redo, title rename, delete and add persist in same slot',asyn
  await page.getByRole('button',{name:'대본 관리'}).click();await page.getByRole('button',{name:'수정 이력 · Undo / Redo'}).click();const h=page.getByRole('dialog',{name:'수정 이력'});
  await h.getByRole('button',{name:'↶ 실행 취소'}).click();await expect(page.locator('.live-label')).toContainText('/ 9');await h.getByRole('button',{name:'↷ 다시 실행'}).click();await expect(page.locator('.live-label')).toContainText('/ 8');await h.getByRole('button',{name:'닫기'}).click();
  await page.getByRole('button',{name:'카드 b4 다음 추가',exact:true}).click();await page.getByRole('menuitem',{name:'자막',exact:true}).click();const add=page.getByRole('dialog',{name:'큐 추가'});await add.getByRole('textbox',{name:'추가 가사'}).fill('신규 가사');await add.getByRole('button',{name:'추가',exact:true}).click();await expect(add).toHaveCount(0);await expect(page.locator('.live-label')).toContainText('/ 9');
- await page.getByRole('button',{name:'대본 관리'}).click();await page.getByRole('button',{name:'넘버 제목 편집',exact:true}).click();const titles=page.getByRole('dialog',{name:'넘버 제목 편집'});await titles.getByRole('textbox',{name:'M01 제목'}).fill('새 넘버');await titles.getByRole('button',{name:'저장',exact:true}).first().click();await expect(titles.getByText('원제 복원')).toBeVisible();
+ await page.getByRole('button',{name:'대본 관리'}).click();await page.getByRole('button',{name:'넘버 제목 편집',exact:true}).click();const titles=page.getByRole('dialog',{name:'넘버 제목 편집'});await titles.getByRole('button',{name:'M01 제목 수정',exact:true}).click();await titles.getByRole('textbox',{name:'M01 제목'}).fill('새 넘버');await titles.getByRole('button',{name:'저장',exact:true}).first().click();await expect(titles.getByText('원제 복원')).toBeVisible();
  await page.reload();await expect(page.locator('[data-inserted-cue]')).toContainText('신규 가사');await page.getByRole('button',{name:'넘버 검색',exact:true}).click();await expect(page.getByRole('dialog',{name:'넘버 검색'})).toContainText('M01. 새 넘버');await page.getByRole('button',{name:'닫기',exact:true}).click();
  await page.getByRole('button',{name:'대본 관리'}).click();await page.getByRole('button',{name:'수정 이력 · Undo / Redo'}).click();await expect(h).toContainText('큐 추가');await expect(h).toContainText('넘버 제목');
 });
@@ -836,7 +836,7 @@ test('notes status tabs show counts, preserve advanced filters and source memo',
  await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();const list=page.locator('.note-list'),tabs=page.getByRole('group',{name:'오류 기록 상태'}),toggle=page.getByRole('button',{name:'상세 필터',exact:true});
  await expect(list.locator('.note-item')).toHaveCount(2);await expect(toggle).toHaveAttribute('aria-expanded','false');await expect(page.getByLabel('회차',{exact:true})).toHaveCount(0);
  await list.locator('.note-item').last().getByRole('checkbox').check();await expect(tabs.getByRole('button',{name:'미해결 1',exact:true})).toBeVisible();
- await tabs.getByRole('button',{name:'완료 1',exact:true}).click();await expect(list.locator('.note-item')).toHaveCount(1);await expect(list.locator('.note-item textarea').last()).toHaveValue('두 번째 메모');
+ await tabs.getByRole('button',{name:'완료 1',exact:true}).click();await expect(list.locator('.note-item')).toHaveCount(1);await expect(list.locator('.note-item .note-memo-display').last()).toHaveText('두 번째 메모');
  await tabs.getByRole('button',{name:'전체 2',exact:true}).click();await toggle.click();await expect(page.getByLabel('회차',{exact:true})).toBeVisible();await page.getByLabel('유형',{exact:true}).selectOption('place');await toggle.click();await expect(list.locator('.note-item')).toHaveCount(1);
  await page.getByRole('button',{name:'필터 초기화',exact:true}).click();await expect(list.locator('.note-item')).toHaveCount(2);await expect(tabs.getByRole('button',{name:'미해결 1',exact:true})).toBeVisible();
 });
