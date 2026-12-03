@@ -211,13 +211,13 @@ test('Word navigation uses source identities, preserves split candidates and BLA
  await expect(dialog.getByRole('status').first()).toContainText('4개 송출 큐');
  await dialog.getByText('원본 Word 보기',{exact:true}).click();const viewer=dialog.getByRole('region',{name:'Word 원본 뷰어'}),toolbar=dialog.locator('.source-link-toolbar');
  const repeats=request.rows.filter(r=>r.text==='반복 가사'),second=repeats[1],next=request.rows.find(r=>r.text==='또 다른 가사'),split=request.rows.find(r=>r.text.includes('셋째'));
- await expect(toolbar).toContainText(repeats[0].location);
+ await expect(toolbar).toContainText(repeats[0].location);await expect(viewer.locator('.word-source-highlight')).toHaveText(['반복 가사']);
  await dialog.getByRole('button',{name:'다음 검수 항목'}).click();await expect(dialog.locator('.preview-frame')).toHaveAttribute('data-kind','black');
- await dialog.getByRole('button',{name:'다음 검수 항목'}).click();await expect(toolbar).toContainText(second.location);await expect(toolbar).toContainText(next.location);await expect(viewer.locator('.word-section-count')).toHaveText('구간 2 / 2');
+ await dialog.getByRole('button',{name:'다음 검수 항목'}).click();await expect(toolbar).toContainText(second.location);await expect(toolbar).toContainText(next.location);await expect(viewer.locator('.word-section-count')).toHaveText('구간 2 / 2');await expect(viewer.locator('.word-source-highlight')).toHaveText(['반복 가사','또 다른 가사']);
  await viewer.locator('[data-source-row-id="'+split.id+'"]').click();await expect(dialog.locator('.source-link-choice button')).toHaveCount(3);
- await dialog.locator('.source-link-choice button').filter({hasText:'셋째'}).click();await expect(dialog.locator('.preview-frame')).toContainText('셋째');
+ await dialog.locator('.source-link-choice button').filter({hasText:'셋째'}).click();await expect(dialog.locator('.preview-frame')).toContainText('셋째');await expect(viewer.locator('.word-source-highlight')).toHaveText(['셋째']);await viewer.getByRole('button',{name:'Word 확대'}).click();await expect(viewer.locator('.word-source-highlight')).toHaveText(['셋째']);
  await viewer.getByRole('button',{name:'이전 Word 구간'}).click();await viewer.locator('[data-source-row-id="'+repeats[0].id+'"]').click();await expect(toolbar).toContainText(repeats[0].location);
- await dialog.getByLabel('원본 연동').uncheck();await viewer.getByRole('button',{name:'다음 Word 구간'}).click();await viewer.locator('[data-source-row-id="'+second.id+'"]').click();await expect(dialog.locator('.draft-preview>small').first()).toContainText('1 /');
+ await dialog.getByLabel('원본 연동').uncheck();await expect(viewer.locator('.word-source-highlight')).toHaveCount(0);await viewer.getByRole('button',{name:'다음 Word 구간'}).click();await viewer.locator('[data-source-row-id="'+second.id+'"]').click();await expect(dialog.locator('.draft-preview>small').first()).toContainText('1 /');
  await dialog.getByRole('button',{name:'닫기',exact:true}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
 });
 function linkPdf(){
@@ -231,8 +231,8 @@ test('PDF source navigation jumps pages and item selection resolves repeated lyr
  const {dialog,request}=await importLinkedFixture(page,{name:'link.pdf',mimeType:'application/pdf',buffer:linkPdf()},r=>r.text.trim()?soloRow(r):{id:r.id,kind:'blank'});
  await expect(dialog.getByRole('status').first()).toContainText('1개 확인 필요');await dialog.getByRole('button',{name:'확인',exact:true}).click();await expect(dialog.getByRole('status').first()).toContainText('2개 송출 큐');
  await dialog.getByText('원본 PDF 보기',{exact:true}).click();const viewer=dialog.getByRole('region',{name:'PDF 원본 뷰어'}),canvas=viewer.locator('canvas'),toolbar=dialog.locator('.source-link-toolbar');
- await expect(canvas).toHaveAttribute('data-rendered-page','1');await dialog.getByRole('button',{name:'다음 검수 항목'}).click();await expect(canvas).toHaveAttribute('data-rendered-page','2');await expect(toolbar).toContainText('p.2');
- await viewer.getByRole('button',{name:'이전 PDF 페이지'}).click();await expect(canvas).toHaveAttribute('data-rendered-page','1');
- const size=await canvas.boundingBox();await canvas.click({position:{x:80/612*size.width,y:(792-228)/792*size.height}});await expect(toolbar).toContainText('p.1');await expect(dialog.locator('.draft-preview>small').first()).toContainText('1 / 2');
+ await expect(canvas).toHaveAttribute('data-rendered-page','1');const overlays=viewer.locator('.pdf-source-highlight');await expect(overlays).toHaveCount(1);const before=await overlays.first().evaluate(el=>el.getBoundingClientRect().width);await viewer.getByRole('button',{name:'PDF 확대'}).click();await expect(canvas).toHaveAttribute('data-rendered-zoom','125');await expect(overlays).toHaveCount(1);const after=await overlays.first().evaluate(el=>el.getBoundingClientRect().width);expect(after/before).toBeCloseTo(1.25,1);await viewer.getByRole('button',{name:'PDF 페이지 너비 맞춤'}).click();await expect(canvas).toHaveAttribute('data-rendered-zoom','100');await dialog.getByRole('button',{name:'다음 검수 항목'}).click();await expect(canvas).toHaveAttribute('data-rendered-page','2');await expect(toolbar).toContainText('p.2');await expect(overlays).toHaveAttribute('data-source-row-id',request.rows.find(r=>r.pageRef.number===2&&r.text.trim()).id);
+ await viewer.getByRole('button',{name:'이전 PDF 페이지'}).click();await expect(canvas).toHaveAttribute('data-rendered-page','1');await expect(overlays).toHaveCount(0);
+ const size=await canvas.boundingBox();await canvas.click({position:{x:80/612*size.width,y:(792-228)/792*size.height}});await expect(toolbar).toContainText('p.1');await expect(dialog.locator('.draft-preview>small').first()).toContainText('1 / 2');await expect(overlays).toHaveCount(1);await dialog.getByLabel('원본 연동').uncheck();await expect(overlays).toHaveCount(0);
  await dialog.getByRole('button',{name:'닫기',exact:true}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
 });
