@@ -686,12 +686,16 @@ test('uploaded PNG remains available after reload and direct PROGRAM playback',a
 test('operator and audience typography are independent before a show and after reload',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.locator('#block-b4 .block-text').click();
  const program=page.locator('.program-frame'),preview=page.locator('.monitors .preview-frame');
- await expect(page.getByRole('button',{name:'운영자',exact:true})).toHaveAttribute('aria-pressed','true');
+ const monitorSettings=page.getByRole('button',{name:'모니터 설정',exact:true});
+ await expect(page.locator('.monitors .monitor-reading-tools')).toHaveCount(0);await expect(monitorSettings).toHaveAttribute('aria-expanded','false');await monitorSettings.click();
+ const settings=page.getByRole('dialog',{name:'모니터 설정'});await expect(settings).toBeVisible();await expect(page.getByRole('button',{name:'대본 설정',exact:true})).toHaveAttribute('aria-expanded','false');
+ await expect(settings.getByRole('button',{name:'운영자',exact:true})).toHaveAttribute('aria-pressed','true');
  await page.getByRole('button',{name:'운영자 자막 크게'}).click();await expect(program).toHaveAttribute('data-scale','105');await expect(preview).toHaveAttribute('data-scale','105');
+ await page.keyboard.press('Escape');await expect(settings).toHaveCount(0);await expect(monitorSettings).toHaveAttribute('aria-expanded','false');
  await page.getByRole('button',{name:'관객 자막 스타일 100%'}).click();await page.getByRole('slider',{name:'관객 자막 크기'}).fill('30');await page.getByRole('slider',{name:'수직 위치'}).fill('-20');await page.getByRole('button',{name:'스타일 적용'}).click();
  await expect(program).toHaveAttribute('data-scale','105');await expect(preview).toHaveAttribute('data-scale','105');await expect(program.locator('.caption-grid')).toHaveAttribute('data-y-offset','0');
- await page.getByRole('button',{name:'관객',exact:true}).click();await expect(page.getByRole('button',{name:'운영자 자막 크게'})).toHaveCount(0);await expect(program).toHaveAttribute('data-scale','30');await page.getByRole('button',{name:'운영자',exact:true}).click();await expect(program).toHaveAttribute('data-scale','105');
- await page.getByRole('button',{name:'운영자 자막 스타일',exact:true}).click();await page.getByRole('slider',{name:'운영자 자막 크기'}).fill('115');await page.getByRole('button',{name:'운영자 설정 저장'}).click();await expect(program).toHaveAttribute('data-scale','115');
+ await monitorSettings.click();await page.getByRole('button',{name:'관객',exact:true}).click();await expect(page.getByRole('button',{name:'운영자 자막 크게'})).toHaveCount(0);await expect(program).toHaveAttribute('data-scale','30');await page.getByRole('button',{name:'운영자',exact:true}).click();await expect(program).toHaveAttribute('data-scale','105');
+ await page.getByRole('button',{name:'운영자 자막 스타일',exact:true}).click();await expect(settings).toHaveCount(0);await page.getByRole('slider',{name:'운영자 자막 크기'}).fill('115');await page.getByRole('button',{name:'운영자 설정 저장'}).click();await expect(program).toHaveAttribute('data-scale','115');
  await page.reload();await expect(page.getByRole('button',{name:'관객 자막 스타일 30%'})).toBeVisible();await page.locator('#block-b4 .block-text').click();await expect(program).toHaveAttribute('data-scale','115');
 });
 
@@ -816,3 +820,11 @@ test('notes status tabs show counts, preserve advanced filters and source memo',
 
 test('quick memo presets append text, keep focus and do not advance playback',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.keyboard.press('ArrowRight');await page.keyboard.press('e');const memo=page.getByRole('textbox',{name:'오류 메모'}),group=page.getByRole('group',{name:'빠른 오류 메모'});await group.getByRole('button',{name:'가사 누락',exact:true}).click();await group.getByRole('button',{name:'송출 지연',exact:true}).click();await expect(memo).toHaveValue('가사 누락 / 송출 지연');await expect(memo).toBeFocused();await expect(page.locator('.live-label')).toContainText('001 / 9');await memo.press('Enter');await expect(page.getByRole('dialog',{name:'오류 메모'})).toHaveCount(0)});
 test('error note cue edit returns to selected filter and record',async({page})=>{await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.locator('#block-b4 .block-text').click();await page.keyboard.press('e');const memo=page.getByRole('textbox',{name:'오류 메모'});await memo.fill('검수 위치 유지');await memo.press('Enter');await page.getByRole('button',{name:'오류 기록 보기',exact:true}).click();await page.getByRole('group',{name:'오류 기록 상태'}).getByRole('button',{name:'미해결 1',exact:true}).click();await page.getByRole('button',{name:'상세 필터',exact:true}).click();await page.locator('.note-item').getByRole('button',{name:'큐 수정',exact:true}).click();await expect(page.getByRole('dialog',{name:'자막 편집'})).toBeVisible();await page.getByRole('dialog',{name:'자막 편집'}).getByRole('button',{name:'취소',exact:true}).click();await expect(page.getByRole('group',{name:'오류 기록 상태'}).getByRole('button',{name:'미해결 1',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('button',{name:'상세 필터',exact:true})).toHaveAttribute('aria-expanded','true');await expect(page.locator('.note-item.note-returned')).toContainText('CUE 003')});
+
+test('monitor settings close on outside click and Escape without sending a cue',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
+ const trigger=page.getByRole('button',{name:'모니터 설정',exact:true}),popover=page.getByRole('dialog',{name:'모니터 설정'}),program=page.locator('.program-frame');
+ await expect(program).toHaveAttribute('data-kind','opening');await trigger.click();await expect(popover).toBeVisible();await page.keyboard.press('ArrowRight');await expect(program).toHaveAttribute('data-kind','opening');
+ await page.locator('.brand').click();await expect(popover).toHaveCount(0);await trigger.click();await page.keyboard.press('Escape');await expect(popover).toHaveCount(0);await expect(program).toHaveAttribute('data-kind','opening');
+ await page.keyboard.press('ArrowRight');await expect(program).not.toHaveAttribute('data-kind','opening');
+});

@@ -370,3 +370,6 @@
 .cue-text-diff-row>div>div{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.6}
 .cue-diff-before del{color:#f1b0b9;background:#623840}
 .cue-diff-after ins{color:#bee7c9;background:#31543d;text-decoration:none}
+
+/* Compact monitor settings: reuse the anchored operator popover, not a new toolbar row. */
+.console .monitors .monitor-settings-trigger{width:26px;min-width:26px;height:24px;margin-left:4px;vertical-align:middle;padding:3px}.console #monitor-settings-popover .monitor-reading-tools{gap:10px;align-items:center}.console #monitor-settings-popover .monitor-mode-toggle,.console #monitor-settings-popover .monitor-reading-size{background:#191b20}.console #monitor-settings-popover .monitor-reading-tools button{min-height:28px}
