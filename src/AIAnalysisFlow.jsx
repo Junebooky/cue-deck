@@ -60,7 +60,6 @@ export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,r
  function goTo(index){setCursor(index);setSourceSelection(null);setJump(n=>n+1)}
  function selectSource(ids){if(!linked||!deck)return;const matches=[...new Map(ids.flatMap(id=>links.byRow.get(id)??[]).map(t=>[t.key,t])).values()].sort((a,b)=>a.index-b.index);if(matches.length===1&&ids.length===1)goTo(matches[0].index);else setSourceSelection({ids,matches,deck})}
  const selection=sourceSelection?.deck===deck?sourceSelection:null;
- const linkedBlocks=step?.kind==='cue'?(frame.sourceBlockIds??[step.blockId]).map(id=>blockMap.get(id)).filter(Boolean):sourceBlock?[sourceBlock]:[];
  const readerIndex=useMemo(()=>{const map=new Map();reader.forEach((s,i)=>{const ids=s.kind==='cue'?(deck.frames[s.index].sourceBlockIds??[s.blockId]):[s.blockId];ids.forEach(id=>{if(!map.has(id))map.set(id,i)})});return map},[reader,deck]);
  const reviewRows=useMemo(()=>{if(!deck)return [];const byAnchor=new Map();reader.forEach((s,i)=>{const a=byAnchor.get(s.blockId)??[];a.push({index:i});byAnchor.set(s.blockId,a)});return deck.blocks.flatMap(b=>byAnchor.get(b.id)??(readerIndex.has(b.id)?[]:[{context:b}]))},[deck,reader,readerIndex]);
  const actors=useMemo(()=>{const as=ready?.analysis?.validated?.assignments??[],rows=request.rows.map((r,i)=>({...r,kind:as[i]?.kind??'review'}));return [...new Set([...sourceCast(rows),...as.flatMap(a=>a.parts?.filter(p=>p.role==='caption'&&p.actor).map(p=>p.actor)??[])])].sort((a,b)=>a.localeCompare(b,'ko'))},[request,ready]);
