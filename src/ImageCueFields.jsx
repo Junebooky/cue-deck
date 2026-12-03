@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {uploadImage,listImageAssets,prepareImage} from './local-image-assets.js';
 import {assetPattern} from './image-assets.mjs';
 import ImageFitControl from './ImageFitControl.jsx';
+import ImagePlacementFields from './ImagePlacementFields.jsx';
 const bundled=[{path:'image/transparent.webp',name:'브랜드 로고'},{path:'image/bg.webp',name:'배경 이미지'}];
 function AssetTile({asset,selected,disabled,onSelect}){
  const [url,setUrl]=useState(null),[failed,setFailed]=useState(false),ref=useRef(null);
@@ -24,6 +25,6 @@ export default function ImageCueFields({image,onChange,disabled,onBusy}){
  {assetPattern.test(image.path)?<small className="image-local-name">{image.name||'업로드 이미지'} · 로컬 저장됨</small>:<details className="cue-editor-advanced"><summary>고급 설정 · 파일명</summary><label>기존 이미지 파일명<input value={image.path.slice(6)} disabled={blocked} onChange={e=>onChange(old=>({...old,path:'image/'+e.target.value}))}/></label></details>}
  {error&&<small role="alert" className="import-error">{error}</small>}
  <ImageFitControl value={image.fit} disabled={blocked} onChange={fit=>onChange(v=>({...v,fit}))}/>
- { [['scale','크기',10,200],['x','수평 위치',-100,100],['y','수직 위치',-100,100]].map(([key,label,min,max])=><label key={key}>{label} · {image[key]}%<input type="range" min={min} max={max} value={image[key]} disabled={blocked} onChange={e=>onChange(v=>({...v,[key]:Number(e.target.value)}))}/></label>)}
+ <ImagePlacementFields value={image} disabled={blocked} onChange={(key,value)=>onChange(v=>({...v,[key]:value}))}/>
  </div>;
 }
