@@ -23,6 +23,9 @@ export default function ScriptSettingsPopover({anchor,prefs,setPref,onClose,onOp
   const observer=new ResizeObserver(update);observer.observe(el);observer.observe(anchor);
   return()=>{document.removeEventListener('pointerdown',outside,true);window.removeEventListener('resize',update);observer.disconnect()};
  },[anchor]);
+ // Focus the first action only when an action menu opens; ESC/outside dismissal uses the shared guard.
+ const positioned=!!position;
+ useLayoutEffect(()=>{if(positioned&&menu)panel.current?.querySelector('.focus-toolbar-menu button:not(:disabled)')?.focus({preventScroll:true})},[anchor,positioned]);
  const size=prefs.fontSize;
  const monitor=anchor.getAttribute('aria-controls')==='monitor-settings-popover';
  return <section ref={panel} id={anchor.getAttribute('aria-controls')} className={"script-settings-popover operator-settings compact-operator-settings"+(menu?" focus-toolbar-popover":"")} role="dialog" aria-label={menu?.title??(monitor?"모니터 설정":"운영 설정")} aria-modal="false" style={position?{left:position.left,top:position.top}:{visibility:'hidden',left:0,top:0}}>

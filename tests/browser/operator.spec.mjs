@@ -247,12 +247,19 @@ test('performance focus is automatic, gives script more room, preserves output a
  await page.keyboard.press('Control+f');await expect(page.getByRole('textbox',{name:'대사 · 가사 검색'})).toBeFocused();await page.keyboard.press('Escape');await expect(page.getByRole('textbox',{name:'대사 · 가사 검색'})).toBeHidden();
  await page.getByRole('button',{name:'운영 설정',exact:true}).click();await page.getByRole('button',{name:'10%',exact:true}).click();await page.getByRole('button',{name:'닫기',exact:true}).click();
  await expect(program).toHaveText(original);expect(await page.evaluate(()=>window.playbackCalls)).toBe(0);
- const header=page.locator('.focus-status'),search=header.getByRole('button',{name:'검색',exact:true}),more=header.getByRole('button',{name:'더보기',exact:true});
+ await test.step('compact toolbar and search actions',async()=>{
+ const header=page.locator('.focus-status'),search=header.getByRole('button',{name:'검색',exact:true});
  await expect(header.locator('.focus-progress')).toHaveCount(0);await expect(header.getByRole('button',{name:'넘버 검색',exact:true})).toHaveCount(0);await expect(header.getByRole('button',{name:'공연 종료',exact:true})).toBeVisible();
- await search.click();const searchMenu=page.getByRole('dialog',{name:'검색',exact:true});await expect(searchMenu).toBeVisible();await page.keyboard.press('ArrowRight');expect(await page.evaluate(()=>window.playbackCalls)).toBe(0);await searchMenu.getByRole('button',{name:/^대본 검색/}).click();await expect(page.getByRole('textbox',{name:'대사 · 가사 검색'})).toBeFocused();await page.keyboard.press('Escape');await expect(searchMenu).toHaveCount(0);
- await search.click();await searchMenu.getByRole('button',{name:/^넘버 검색/}).click();await expect(page.getByRole('dialog',{name:'넘버 검색'})).toBeVisible();await page.keyboard.press('Escape');
- await more.click();const moreMenu=page.getByRole('dialog',{name:'더보기',exact:true});await expect(moreMenu.getByRole('button',{name:/^관객 자막 스타일/})).toBeVisible();await expect(moreMenu.getByRole('button',{name:'화면 테스트',exact:true})).toBeVisible();await page.keyboard.press('Escape');await expect(moreMenu).toHaveCount(0);
+ await search.click({timeout:5000});const searchMenu=page.getByRole('dialog',{name:'검색',exact:true});await expect(searchMenu).toBeVisible();
+ await page.keyboard.press('ArrowRight');expect(await page.evaluate(()=>window.playbackCalls)).toBe(0);
+ await searchMenu.getByRole('button',{name:'대본 검색',exact:true}).click({timeout:5000});await expect(page.getByRole('textbox',{name:'대사 · 가사 검색'})).toBeFocused();await page.keyboard.press('Escape');await expect(searchMenu).toHaveCount(0);
+ await search.click({timeout:5000});await searchMenu.getByRole('button',{name:'넘버 검색',exact:true}).click({timeout:5000});const numberDialog=page.getByRole('dialog',{name:'넘버 검색',exact:true});await expect(numberDialog).toBeVisible();await page.keyboard.press('Escape');await expect(numberDialog).toHaveCount(0);
+ });
+ await test.step('overflow menu and viewport bounds',async()=>{
+ const header=page.locator('.focus-status'),search=header.getByRole('button',{name:'검색',exact:true}),more=header.getByRole('button',{name:'더보기',exact:true});
+ await more.click({timeout:5000});const moreMenu=page.getByRole('dialog',{name:'더보기',exact:true});await expect(moreMenu.getByRole('button',{name:/^관객 자막 스타일/})).toBeVisible();await expect(moreMenu.getByRole('button',{name:'화면 테스트',exact:true})).toBeVisible();await page.keyboard.press('Escape');await expect(moreMenu).toHaveCount(0);
  for(const viewport of [{width:1280,height:720},{width:1440,height:900}]){await page.setViewportSize(viewport);const right=await header.getByRole('button',{name:'공연 종료',exact:true}).boundingBox();expect(right.x+right.width).toBeLessThanOrEqual(viewport.width);await expect(search).toBeVisible();await expect(more).toBeVisible()}
+ });
  await expect(program).toHaveText(original);expect(await page.evaluate(()=>window.playbackCalls)).toBe(0);
  await page.keyboard.press('Escape');await page.getByRole('button',{name:'공연 종료 · Enter'}).click();await expect(page.locator('.top')).toBeVisible();await expect(page.locator('.scenes')).toBeVisible();await expect(page.locator('.console')).not.toHaveClass(/performance-focus/);
  await page.getByRole('button',{name:'대본 설정',exact:true}).click();await expect(page.getByRole('button',{name:'10%',exact:true})).toHaveAttribute('aria-pressed','true');
@@ -596,16 +603,17 @@ test('opening image is raised equally in Program and audience without clipping a
  await page.addInitScript(()=>{window.deckAPI={outputState:async()=>({sequence:1,view:{kind:'opening',columns:[]},captionScale:100}),onOutput:()=>()=>{},ack:()=>{}}});await page.goto('/?mode=audience');const audience=page.locator('.audience-caption');await expect(audience).toHaveAttribute('data-kind','opening');await expect.poll(async()=> (await geometry(audience)).loaded).toBe(true);const q=await geometry(audience);expect(q.center).toBeCloseTo(-.35,1);expect(q.bottom).toBeGreaterThan(0);expect(q.fit).toBe('contain');
 });
 
-test('operator monitor names and conditional next vocal replace redundant trigger list',async({page})=>{
+test('operator monitors show only PROGRAM and PREVIEW with current and next speaker metadata',async({page})=>{
  await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();
  const monitors=page.locator('.monitors'),program=monitors.locator('.monitor-cue-header').nth(0),preview=monitors.locator('.monitor-cue-header').nth(1),lookahead=monitors.locator('.next-vocal-card');
+ await expect(monitors.locator('.operator-caption-wrap')).toHaveCount(2);await expect(lookahead).toHaveCount(0);
  await expect(monitors.locator('.trigger,.upnext')).toHaveCount(0);
  await expect(preview).toContainText('시간 · 장소');
  await expect(program).toHaveCSS('border-top-style','dashed');
  await expect(program).toHaveCSS('border-top-color','rgb(219, 155, 155)');
  await expect(preview).toHaveCSS('border-top-style','dashed');
  await expect(preview).toHaveCSS('border-top-color','rgb(168, 223, 189)');
- await expect(lookahead).toContainText('배우 A');
+ await expect(lookahead).toHaveCount(0);
  await page.locator('#block-b4 .block-text').click();
  await expect(program.locator('.monitor-singer')).toHaveText(['배우 A']);
  await expect(preview.locator('.monitor-singer')).toHaveText(['배우 A','배우 B']);
@@ -615,11 +623,10 @@ test('operator monitor names and conditional next vocal replace redundant trigge
  await go(page).click();
  await expect(program.locator('.monitor-singer')).toHaveText(['배우 A','배우 B']);
  await expect(preview).toHaveText('BLACK');
- await expect(lookahead).toContainText('배우 B');
- await expect(lookahead).toContainText('바람이 부는 아침');
+ await expect(lookahead).toHaveCount(0);
  await go(page).click();
  await expect(program).toHaveText('BLACK');
- await expect(preview).toContainText('시간 · 장소');
+ await expect(preview).toContainText('시간 · 장소');await expect(lookahead).toHaveCount(0);await expect(monitors.locator('.operator-caption-wrap')).toHaveCount(2);
  await page.locator('#block-b11 .block-text').click();
  await expect(preview).toHaveText('마지막 큐 완료');
  await expect(lookahead).toHaveCount(0);
