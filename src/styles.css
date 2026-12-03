@@ -566,3 +566,16 @@
 @media(max-width:480px){.source-review-pair{grid-template-columns:minmax(0,1fr)}}
 .cue-text-diff{border-top:1px solid #343943;padding-top:7px}.cue-text-diff>summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;padding:3px 0}.cue-text-diff>summary::-webkit-details-marker{display:none}.cue-text-diff>summary>svg{color:#aac3f6;flex:none}.cue-diff-chevron{margin-left:auto}.cue-text-diff[open] .cue-diff-chevron{transform:rotate(90deg)}.cue-diff-before .cue-diff-sign{color:#f1b0b9}.cue-diff-after .cue-diff-sign{color:#bee7c9}
 .console .modal-heading{gap:8px;min-height:32px}.modal-heading-title{min-width:0;overflow-wrap:anywhere}.console .dialog-close-button{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;min-width:30px;flex:none;padding:0;border:1px solid transparent;border-radius:50%;background:#30343c;color:#b8c4d4}.console .dialog-close-button:hover:not(:disabled){background:#424956;color:#e8ebf0}.console .dialog-close-button:focus-visible{outline:2px solid #8ab3ff;outline-offset:2px}
+
+/* Safety confirmations: clear target, distinct actions, no change to command guards. */
+.console .modal:has(.delete-summary),.console .modal.unsaved-confirmation{width:min(420px,92vw);padding:18px;gap:10px;border-radius:12px}
+.delete-summary,.unsaved-confirmation{display:grid;gap:10px;min-width:0}
+.confirmation-symbol{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:#293b56;color:#aac3f6}
+.confirmation-symbol.danger-symbol{background:#3d2b32;color:#e8a6ac}
+.delete-summary h2,.unsaved-confirmation h2{font-size:18px;font-weight:650;line-height:1.35;margin:0;color:#e8ebf0}
+.delete-target-summary{display:grid;gap:4px;padding:11px;background:#171b20;border-radius:7px;min-width:0;overflow-wrap:anywhere}
+.delete-target-summary small{font-size:11px;color:#aeb8c7}.delete-target-summary strong{font-size:14px;font-weight:600;white-space:pre-wrap}
+.delete-consequences{display:grid;gap:7px;font-size:13px;color:#c6cfdd}.delete-consequences>div{display:flex;align-items:start;gap:7px}.delete-consequences svg{flex:none;color:#aeb8c7}.delete-consequences small{font-size:11px;color:#aeb8c7}
+.confirmation-actions{border-top:1px solid #343943;padding-top:10px}.confirmation-actions button{min-height:36px}
+.unsaved-confirmation p{margin:0;font-size:13px;color:#aeb8c7}.unsaved-confirmation-actions{display:grid;gap:6px;margin-top:4px}.unsaved-confirmation-actions button{min-height:36px;border-radius:7px}.unsaved-confirmation-actions .unsaved-discard{background:transparent;border-color:transparent;color:#d69aa2;font-size:12px}.unsaved-confirmation-actions .unsaved-discard:hover{background:#40282e;color:#ffc2c8}
+.opening-script-meta .opening-send-action{margin:0;padding:4px 6px;background:transparent;border-color:transparent;min-height:28px}.opening-script-meta .opening-send-action:hover:not(:disabled){background:#303641;border-color:#435066}.opening-script-meta .opening-send-action svg,.cue-tag.cue-image .insert-symbol{width:14px;height:14px;flex:none;color:#eac68a}.opening-live-state{margin-left:auto;display:inline-flex;align-items:center;gap:4px;color:#df858c;font-size:10px;font-weight:750}.opening-live-state>span{width:6px;height:6px;background:#df858c;border-radius:50%}.opening-script-meta .opening-live-state+.cue-edit-icon{margin-left:0}
