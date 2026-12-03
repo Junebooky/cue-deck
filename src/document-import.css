@@ -40,3 +40,5 @@
 @media(max-width:760px){.console .modal:has(.studio-review){height:94vh;overflow:auto}.studio-review{min-height:0;flex:none}.studio-review-grid{display:flex;flex-direction:column;overflow:visible;flex:none}.studio-review-divider{display:none}.studio-review-left,.studio-review-right{min-height:0;overflow:visible}.studio-reader-list,.studio-pending-scroll{max-height:38vh;flex:auto}.studio-original-embedded .pdf-original-scroll{height:45vh;flex:auto}.studio-review-right>.studio-original-embedded{overflow:visible}.studio-review-left .draft-preview .operator-caption-wrap{width:min(100%,330px)}}
 
 .studio-final-actions>small{flex:1;min-width:120px}.studio-review-grid .source-link-choice{min-height:0}.studio-reader-item[aria-current=step] small{color:#c8dcff}
+
+.studio-issue-selector{flex:none;min-width:0}.studio-issue-selector select{width:100%;text-overflow:ellipsis}.studio-edit-cue{align-self:end;padding:3px 9px;font-size:12px}.studio-final-edit>strong{font-size:13px}.studio-review-actions .ai-final{max-width:100%}
