@@ -1,4 +1,5 @@
 // Operator notes are deliberately independent of the playback model and show data.
+import {presentCaption} from './caption-presentation.mjs';
 export const EMPTY_LOG={schemaVersion:1,sessions:[],notes:[]};
 export const NOTE_LABELS={lyric:'가사',overlap:'동시 가창',dialogue:'드라마',nar:'NAR',place:'장소',black:'검정 전환',other:'기타'};
 export function readLog(raw){
@@ -8,7 +9,7 @@ export function readLog(raw){
  return value;
 }
 export function currentTarget(deck,active,index,holdStep,ranges){
- const frame=deck.frames[index];
+ const frame=deck.frames[index],caption=frame?presentCaption(frame):null;
  const blockId=holdStep?.blockId??frame?.blockId;
  const block=deck.blocks.find(b=>b.id===blockId);
  if(!block)return null;
@@ -19,7 +20,7 @@ export function currentTarget(deck,active,index,holdStep,ranges){
  const kind=holdStep?block.kind:frame.kind==='overlap'?'overlap':frame.kind==='solo'?'lyric':frame.kind==='place'?'place':['dialogue','nar'].includes(block.kind)?block.kind:'black';
  const position=deck.blocks.indexOf(block);
  const heading=deck.blocks.slice(0,position+1).reverse().find(b=>b.sceneId===block.sceneId&&b.kind==='heading'&&b.number);
- return {key:holdStep?'read:'+blockId:'cue:'+frame.id,active,productionId:deck.productionId,revision:deck.revision,title:deck.title,blockId,sourceBlockIds:ids,sourceRef:block.sourceRef??null,cueId:holdStep?null:frame.id,cueNumber:holdStep?null:index+1,kind:NOTE_LABELS[kind]?kind:'other',actors,act:scene?.act??null,sceneId:block.sceneId,scene:scene?.label??block.sceneId,number:block.number??heading?.number??scene?.number??'',original:members.map(b=>b.text).join('\n'),source:members.map(b=>({id:b.id,actor:b.actor,text:b.text,cells:b.sourceCells??null,sourceRef:b.sourceRef??null})),caption:holdStep?[]:frame.columns};
+ return {key:holdStep?'read:'+blockId:'cue:'+frame.id,active,productionId:deck.productionId,revision:deck.revision,title:deck.title,blockId,sourceBlockIds:ids,sourceRef:block.sourceRef??null,cueId:holdStep?null:frame.id,cueNumber:holdStep?null:index+1,kind:NOTE_LABELS[kind]?kind:'other',actors,act:scene?.act??null,sceneId:block.sceneId,scene:scene?.label??block.sceneId,number:block.number??heading?.number??scene?.number??'',original:members.map(b=>b.text).join('\n'),source:members.map(b=>({id:b.id,actor:b.actor,text:b.text,cells:b.sourceCells??null,sourceRef:b.sourceRef??null})),caption:holdStep?[]:structuredClone(caption.columns),captionKind:holdStep?'black':caption.kind};
 }
 export function startSession(log,deck,active,id,now){
  const session={id,active,productionId:deck.productionId,title:deck.title,revision:deck.revision,startedAt:now,endedAt:null};
