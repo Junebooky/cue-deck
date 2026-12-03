@@ -15,7 +15,7 @@ export function pdfPageEvidence(number,viewport,content){
  const items=content.items.flatMap((item,index)=>{
   if(typeof item.str!=='string')return [];
   const font=content.styles[item.fontName];
-  return [{id:'p'+number+'-i'+index,text:item.str,hasEOL:!!item.hasEOL,fontRef:item.fontName??null,fontFamily:font?.fontFamily??null,transform:Array.from(item.transform??[]),width:item.width??null,height:item.height??null,direction:item.dir??null,bold:null,color:null}];
+  return [{id:'p'+number+'-i'+index,text:item.str,hasEOL:!!item.hasEOL,fontRef:item.fontName??null,fontFamily:font?.fontFamily??null,fontSizeHint:Array.isArray(item.transform)&&item.transform.length===6&&item.transform.every(Number.isFinite)?Math.hypot(item.transform[2],item.transform[3]):null,transform:Array.from(item.transform??[]),width:item.width??null,height:item.height??null,direction:item.dir??null,bold:null,color:null}];
  });
  return {number,width:viewport.width,height:viewport.height,rotation:viewport.rotation,items,needsOCR:!items.some(i=>i.text.trim()),readingOrder:'pdf-content-order-unverified'};
 }
@@ -36,7 +36,7 @@ export function evidenceRows(doc){
  const result=[];
  function walk(nodes,body=false,tablePath=[]){let segment=0;for(const n of nodes){
   if(n.kind==='paragraph')result.push({id:n.id,location:n.id,text:n.text,runs:n.runs,style:n.style,styleName:n.styleName,alignment:n.alignment,...(body?{sequenceGroup:'body-'+segment}:{}),...(tablePath.length?{tablePath}:{})});
-  else{segment++;for(const [r,row] of n.rows.entries())for(const [c,cell] of row.cells.entries())walk(cell.blocks,false,[...tablePath,{tableId:n.id,row:r,cell:c,gridSpan:cell.gridSpan??null,vMerge:cell.vMerge??null}]);segment++}
+  else{segment++;for(const [r,row] of n.rows.entries())for(const [c,cell] of row.cells.entries())walk(cell.blocks,false,[...tablePath,{tableId:n.id,row:r,cell:c,gridSpan:cell.gridSpan??null,vMerge:cell.vMerge??null,...(n.gridColumns!=null?{gridColumns:n.gridColumns}:{}),...(row.gridBefore!=null?{gridBefore:row.gridBefore}:{}),...(row.gridAfter!=null?{gridAfter:row.gridAfter}:{})}]);segment++}
  }}
  walk(doc.blocks,true);return result;
 }
