@@ -5,11 +5,12 @@ import {mappingPreview,manualMapChoice,updateMapDecision} from './studio-map-rev
 import {evidenceRows} from './document-evidence.mjs';
 import {effectiveFrame} from './universal-cue.mjs';
 import {labels} from './script-profile.mjs';
+import {reviewShortcut} from './studio-review-shortcuts.mjs';
 import {mappingQueue,filterMappingSteps,nextMappingUnit,restoreMappingCursor,readMappingCursor,writeMappingCursor} from './studio-map-navigation.mjs';
 
 const statusLabels={'unique-candidate':'후보 1개','ambiguous':'복수 후보','not-found':'위치 미발견','short-text':'짧은 문구','confirmed':'연결 확인','unlinked':'연결하지 않음'};
 const stepLabels={'confirmed':'연결 확인','anchor-confirmed':'앵커만 확인','partial':'일부 확인','review':'확인 필요','unlinked':'연결하지 않음'};
-export default function StudioSourceMapping({deck,evidence,originalAvailable,initialFrameId,onPreview,sourcePick}){
+export default function StudioSourceMapping({deck,evidence,originalAvailable,shortcutsEnabled=true,initialFrameId,onPreview,sourcePick}){
  const [data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(true);
  const [frameId,setFrameId]=useState(initialFrameId??''),[blockId,setBlockId]=useState(''),[choice,setChoice]=useState(null),[manual,setManual]=useState(false),[manualId,setManualId]=useState(''),[reason,setReason]=useState(''),[jump,setJump]=useState(0),[replacePrevious,setReplacePrevious]=useState(false);
  const [auto,setAuto]=useState(true),[filter,setFilter]=useState('all'),[notice,setNotice]=useState(''),[cursorWarning,setCursorWarning]=useState(false);
@@ -54,8 +55,9 @@ export default function StudioSourceMapping({deck,evidence,originalAvailable,ini
    if(alive.current){setData({mapping:next,review,generation,differentBinding:false});setReplacePrevious(false);resetChoice();setJump(n=>n+1);const target=nextMappingUnit(next,step.frameId,id);if(auto&&target){setFilter('pending');setFrameId(target.frameId);setBlockId(target.blockId);setNotice('저장했어요. 다음 미검수 문단으로 이동했어요.')}else{setFilter('all');setNotice(target?'연결 판단을 저장했어요.':'모든 공연 큐의 연결 판단을 마쳤어요.')}}
   }catch(e){if(alive.current)setError(e.message)}finally{if(alive.current)setBusy(false)}
  }
+ function keys(e){const action=reviewShortcut(e,{enabled:shortcutsEnabled&&!busy&&!!data,allowEnter:true});if(action==='pending'&&remaining>0){e.preventDefault();e.stopPropagation();goNext()}else if(action==='confirm'&&id&&originalAvailable&&selected&&(!data.differentBinding||replacePrevious)&&(!manual||reason.trim())){e.preventDefault();e.stopPropagation();save('confirm')}}
  if(!data)return <div className="studio-protection-header" data-testid="source-map-load-state">{error?<p role="alert">원본 연결을 열 수 없어요. · {error}</p>:<p role="status">원본 연결 후보를 찾고 있어요.</p>}</div>;
- return <>
+ return <div className="studio-map-keyboard" tabIndex={0} role="region" aria-label="원본 연결 키보드 검수" onKeyDown={keys}>
  <div className="studio-protection-header"><strong>{deck.title}</strong><small>{steps.length}개 공연 큐 · 기존 자막 유지</small><p>{remaining}개 확인 필요 · {queue.length-remaining}/{queue.length}개 판단 완료</p><progress aria-label="공연 원본 연결 진행률" value={queue.length-remaining} max={Math.max(1,queue.length)}/><small>후보는 확인 전까지 확정되지 않아요. 기존 공연 JSON은 바뀌지 않아요.</small></div>
  <div className="studio-review-filters" role="group" aria-label="원본 연결 상태">{[['all','전체'],['pending','미검수'],['done','완료']].map(([v,label])=><button type="button" key={v} disabled={busy} aria-pressed={filter===v} onClick={()=>chooseFilter(v)}>{label}</button>)}</div>
  <div className="studio-map-scroll">
@@ -82,5 +84,5 @@ export default function StudioSourceMapping({deck,evidence,originalAvailable,ini
  </>}
  </>}
  </div>
- </>;
+ </div>;
 }

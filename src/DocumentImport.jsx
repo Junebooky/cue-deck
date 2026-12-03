@@ -10,7 +10,7 @@ import {loadStudioDraft,createStudioWriter,loadStudioOriginal} from './studio-st
 import {sha256Bytes,verifyOriginal} from './studio-original.mjs';
 import OriginalDocumentPanel from './OriginalPdfPanel.jsx';
 import {resolveReview,reviewStats} from './script-review.mjs';
-export default function DocumentImport({referenceDeck}){
+export default function DocumentImport({referenceDeck,shortcutsEnabled=true}){
  const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[progress,setProgress]=useState(''),[query,setQuery]=useState(''),[limit,setLimit]=useState(150);
  const [stage,setStage]=useState('source'),[analysis,setAnalysis]=useState(null),[overrides,setOverrides]=useState({}),[approval,setApproval]=useState(null),[drafts,setDrafts]=useState({});
  const token=useRef(0);useEffect(()=>()=>{token.current++},[]);
@@ -58,7 +58,7 @@ export default function DocumentImport({referenceDeck}){
  }
  function exportDeck(deck){const url=URL.createObjectURL(new Blob([JSON.stringify(deck,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=data.source.name.replace(/\.[^.]+$/,'')+'.cuedeck.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
  function download(){if(!data)return;let analysisRequest=null;try{analysisRequest=buildAnalysisRequest(data)}catch{/* Raw evidence remains exportable when a request cannot be bound to a hash. */}const payload={...data,...(analysisRequest?{analysisRequest}:{}),...(analysis?{analysis,review:approval??{schemaVersion:1,status:'draft',assignments:reviewed}}:{})};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=data.source.name.replace(/\.[^.]+$/,'')+'.source.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
- if(data&&stage==='ai')return <AIAnalysisFlow key={data.source.sha256} referenceDeck={referenceDeck} originalAvailable={!!original&&originalRef.current?.hash===data.source.sha256} evidence={data} initial={initialAI} onSnapshot={saveSnapshot} saveStatus={saveStatus} renderOriginal={renderOriginal} onBack={()=>setStage('source')} onExport={exportDeck}/>;
+ if(data&&stage==='ai')return <AIAnalysisFlow key={data.source.sha256} referenceDeck={referenceDeck} shortcutsEnabled={shortcutsEnabled} originalAvailable={!!original&&originalRef.current?.hash===data.source.sha256} evidence={data} initial={initialAI} onSnapshot={saveSnapshot} saveStatus={saveStatus} renderOriginal={renderOriginal} onBack={()=>setStage('source')} onExport={exportDeck}/>;
  if(data&&stage==='profile')return <ScriptProfile rows={rows} initial={analysis?.profile} onBack={()=>setStage('source')} onConfirm={value=>{setAnalysis(value);setApproval(null);setDrafts({});setStage('source')}}/>;
  if(data&&analysis&&stage==='review')return <ScriptReview rows={rows} analysis={analysis} overrides={overrides} onChange={(id,kind)=>{setOverrides(o=>({...o,[id]:kind}));setApproval(null);setDrafts({})}} onApprove={value=>{setApproval(value);setStage('source')}} onBack={()=>setStage('source')}/>;
  if(data&&analysis&&approval&&stage==='captions')return <CaptionDraft rows={rows} approval={approval} profile={analysis.profile} source={data.source} drafts={drafts} onChange={(id,d)=>setDrafts(all=>({...all,[id]:d}))} onBack={()=>setStage('source')} onExport={exportDeck}/>;
