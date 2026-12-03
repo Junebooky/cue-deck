@@ -127,3 +127,21 @@ test('verified writer rules are reused only for the explicitly selected work and
  const next=await request();expect(next.sourceSha256).not.toBe(r.sourceSha256);expect(next.profileHints[0].kind).toBe('lyric');
  await dialog.getByLabel('AI 질문 가져오기',{exact:true}).setInputFiles(json(questions(next)));await expect(dialog.locator('.ai-reused summary')).toContainText('기존 규칙 1개');await expect(dialog.getByLabel('굵은 글씨는?')).toBeHidden();await dialog.locator('.ai-reused summary').click();await expect(dialog.getByLabel('굵은 글씨는?')).toHaveValue('lyric');await expect(dialog.getByRole('button',{name:'답변 내보내기'})).toBeEnabled();
 });
+
+test('identical punctuation approval is opt-in, source-specific and restored without bypassing other exceptions',async({page})=>{
+ const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main',texts=['첫 가사,','다음 가사,','마지막 가사.','남겨야 할 가사'];
+ const xml='<w:document xmlns:w="'+ns+'"><w:body>'+texts.map(t=>'<w:p><w:r><w:t>'+t+'</w:t></w:r></w:p>').join('')+'</w:body></w:document>';
+ const file={name:'batch.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(zipSync({'word/document.xml':strToU8(xml)}))};
+ const json=(name,value)=>({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
+ await page.goto('/');await page.getByRole('button',{name:'대본 가져오기'}).click();const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});await dialog.getByLabel('원본 대본 파일').setInputFiles(file);await dialog.getByRole('button',{name:'AI 대본 제작'}).click();
+ const [req]=await Promise.all([page.waitForEvent('download',{timeout:8000}),dialog.getByRole('button',{name:'분석 요청 내보내기'}).click()]);const request=JSON.parse(await readFile(await req.path(),'utf8'));
+ const header=artifactType=>({artifactType,schemaVersion:1,masterRulesVersion:request.masterRulesVersion,sourceSha256:request.sourceSha256});
+ await dialog.getByLabel('AI 질문 가져오기',{exact:true}).setInputFiles(json('q.json',{...header('cue-deck-analysis-questions'),questions:[]}));
+ const [ans]=await Promise.all([page.waitForEvent('download',{timeout:8000}),dialog.getByRole('button',{name:'답변 내보내기'}).click()]);const answers=JSON.parse(await readFile(await ans.path(),'utf8'));
+ const assignments=texts.map((text,i)=>{const end=text.length-(i===3?2:1);return {id:'b-'+(i+1),kind:'lyric',voiceMode:'solo',parts:[{start:0,end,role:'caption',actor:'지수'},{start:end,end:text.length,role:'exclude-review',reason:'제외 제안'}]}});
+ await dialog.getByLabel('AI 분석 결과 가져오기',{exact:true}).setInputFiles(json('result.json',{...header('cue-deck-analysis-result'),answers:answers.answers,assignments}));
+ await expect(dialog.getByRole('status')).toContainText('4개 확인 필요');const batch=dialog.getByLabel('동일한 문장 끝 쉼표 제외 2개에 모두 적용');await expect(batch).not.toBeChecked();await expect(dialog.getByRole('button',{name:'확인',exact:true})).toBeVisible();
+ await dialog.getByText('적용 대상 2개 보기',{exact:true}).click();await expect(dialog.locator('.ai-batch-row')).toHaveCount(2);await expect(dialog.locator('.ai-batch-row').nth(1)).toContainText('다음 가사,');await batch.check();await dialog.getByRole('button',{name:'2개 일괄 확인'}).click();
+ await expect(dialog.getByRole('status')).toContainText('2개 확인 필요');await expect(dialog.locator('.ai-batch')).toHaveCount(0);await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toHaveCount(0);await expect(dialog.getByTestId('studio-save-status')).toHaveText('저장됨');
+ await dialog.getByRole('button',{name:'닫기'}).click();await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByRole('button',{name:'이어서 작업'}).click();await expect(dialog.getByRole('status')).toContainText('2개 확인 필요');await expect(dialog.locator('.ai-batch')).toHaveCount(0);await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toHaveCount(0);await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
+});

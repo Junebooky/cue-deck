@@ -59,6 +59,46 @@ export function analysisReviewItems(evidence,confirmed,response){
  }
  return {request,validated,issues};
 }
+// A batch is an explicit approval of independently validated existing issues,
+// never a new rewrite rule or approval of a whole class of future rows.
+function punctuationCandidate(row,a){
+ if(!row||!a||row.ocrRequired||row.tablePath?.length||a.kind!=='lyric'||a.voiceMode!=='solo'||/[\r\n]/.test(row.text))return null;
+ const parts=a.parts??[],omitted=parts.filter(p=>p.role==='exclude-review'),captions=parts.filter(p=>p.role==='caption');
+ if(omitted.length!==1||captions.length!==1||parts.some(p=>!['speaker','caption','whitespace','exclude-review'].includes(p.role)))return null;
+ const p=omitted[0],c=captions[0],mark=row.text.slice(p.start,p.end);
+ if(![',','.'].includes(mark)||c.end!==p.start||row.text.slice(p.end).trim()||!/[가-힣]$/.test(row.text.slice(c.start,c.end)))return null;
+ // No extra semantic omission, embedded whitespace deletion, or uncertain speaker.
+ if(parts.some(x=>x.role==='whitespace'&&x.start>=c.start&&x.end<=p.start))return null;
+ const before=row.text.slice(0,c.start);
+ if(parts.some(x=>x.role==='speaker')){
+  if(!exactSpeakerPrefix(row,{...a,parts:parts.filter(x=>x!==p)}))return null;
+ }else if(before.trim())return null;
+ return {mark,label:mark===','?'쉼표':'마침표',caption:row.text.slice(c.start,c.end)};
+}
+export function punctuationBatch(analysis,pending,current){
+ if(analysis?.request?.sourceType!=='docx'||!current||current.code!=='source-annotation'||!Array.isArray(pending))return null;
+ const rows=new Map(analysis.request.rows.map(r=>[r.id,r])),assignments=new Map(analysis.validated.assignments.map(a=>[a.id,a]));
+ const issueCounts=new Map(),known=new Map(analysis.issues.map(i=>[i.id,i]));
+ for(const issue of analysis.issues)for(const id of issue.rowIds??[])issueCounts.set(id,(issueCounts.get(id)??0)+1);
+ const groups=new Map();let key=null;
+ for(const issue of pending){
+  const original=known.get(issue.id),id=issue.rowIds?.[0];
+  if(!original||original.signature!==issue.signature||original.code!=='source-annotation'||original.blocking||original.modes||original.rowIds?.length!==1||issueCounts.get(id)!==1)continue;
+  const row=rows.get(id),candidate=punctuationCandidate(row,assignments.get(id));if(!candidate)continue;
+  if(issue.id===current.id&&issue.signature===current.signature)key=candidate.mark;
+  const items=groups.get(candidate.mark)??[];
+  items.push({id:issue.id,signature:issue.signature,rowId:id,location:row.location,text:row.text,caption:candidate.caption,label:candidate.label});groups.set(candidate.mark,items);
+ }
+ const items=groups.get(key);
+ if(!items||items.length<2)return null;
+ return {mark:key,label:items[0].label,items};
+}
+export function approvePunctuationBatch(analysis,pending,current,decisions){
+ const batch=punctuationBatch(analysis,pending,current);if(!batch)throw Error('일괄 확인할 동일 패턴이 없습니다.');
+ const ids=new Set(batch.items.map(i=>i.id));
+ return [...decisions.filter(d=>!ids.has(d.id)),...batch.items.map(i=>({id:i.id,signature:i.signature,approved:true}))];
+}
+
 function checkReview(analysis,review){
  if(review?.sourceSha256!==analysis.request.sourceSha256||review?.masterRulesVersion!==analysis.request.masterRulesVersion||!Array.isArray(review?.decisions))return {missing:analysis.issues,decisions:new Map()};
  const decisions=new Map();
