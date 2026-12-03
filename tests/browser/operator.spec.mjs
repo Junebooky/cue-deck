@@ -924,3 +924,14 @@ test('compact scenes distinguish current, completed and browsed; splitter is rev
  await splitter.hover();await expect(handle).toHaveCSS('background-color','rgb(138, 179, 255)');expect(await splitter.boundingBox()).toEqual(bounds);
  await splitter.focus();await page.keyboard.press('ArrowRight');await expect(splitter).toHaveAttribute('aria-valuenow','212');await page.locator('.brand').hover();await expect(handle).toHaveCSS('background-color','rgb(138, 179, 255)');await splitter.dblclick();await expect(splitter).toHaveAttribute('aria-valuenow','200');const dragBox=await splitter.boundingBox();await page.mouse.move(dragBox.x+5,dragBox.y+dragBox.height/2);await page.mouse.down();await page.mouse.move(dragBox.x+29,dragBox.y+dragBox.height/2,{steps:4});await page.mouse.up();await expect(splitter).toHaveAttribute('aria-valuenow','224');await splitter.dblclick();await expect(splitter).toHaveAttribute('aria-valuenow','200');await expect(page.locator('.live-label')).toContainText('006 / 9');
 });
+
+test('passive notices share a centered stack and quick memo keeps original text, focus and skip behavior',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('button',{name:'대본 관리'})).toBeEnabled();await page.keyboard.press('ArrowRight');
+ const program=page.locator('.program-frame .caption-cell'),original=await program.allTextContents();
+ await page.keyboard.press('e');const dialog=page.getByRole('dialog',{name:'오류 메모'}),memo=dialog.getByRole('textbox',{name:'오류 메모'}),notice=page.locator('.operator-notice[data-kind=success]');
+ await expect(memo).toBeFocused();await expect(dialog.locator('.quick-memo-context')).toContainText('늦은 오후, 작은 연습실');await expect(dialog.locator('.quick-memo-saved')).toHaveText('오류 기록됨');
+ await expect(notice).toHaveText('오류 기록 완료 · 송출 유지');await expect(notice.locator('svg')).toHaveCount(1);
+ await dialog.getByRole('button',{name:/건너뛰기/}).click();await expect(dialog).toHaveCount(0);
+ const bounds=await page.locator('.operator-notice-stack').boundingBox(),transport=await page.locator('.transport').boundingBox();expect(Math.abs(bounds.x+bounds.width/2-(await page.evaluate(()=>innerWidth))/2)).toBeLessThan(2);expect(bounds.y+bounds.height).toBeLessThanOrEqual(transport.y);
+ await expect(page.locator('#block-b1 .error-mark')).toHaveText('1');await expect(program).toHaveText(original);await expect(page.locator('.live-label')).toContainText('001 / 9');
+});
