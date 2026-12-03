@@ -145,3 +145,19 @@ test('identical punctuation approval is opt-in, source-specific and restored wit
  await expect(dialog.getByRole('status')).toContainText('2개 확인 필요');await expect(dialog.locator('.ai-batch')).toHaveCount(0);await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toHaveCount(0);await expect(dialog.getByTestId('studio-save-status')).toHaveText('저장됨');
  await dialog.getByRole('button',{name:'닫기'}).click();await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByRole('button',{name:'이어서 작업'}).click();await expect(dialog.getByRole('status')).toContainText('2개 확인 필요');await expect(dialog.locator('.ai-batch')).toHaveCount(0);await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toHaveCount(0);await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
 });
+
+test('actual PDF canvas renders, zooms, restores by verified hash, and rejects a different original',async({page})=>{
+ await page.goto('/');await page.getByRole('button',{name:'대본 가져오기'}).click();const dialog=page.getByRole('dialog',{name:'원본 대본 분석'}),file={name:'viewer.pdf',mimeType:'application/pdf',buffer:samplePdf()};
+ await dialog.getByLabel('원본 대본 파일').setInputFiles(file);await dialog.getByText('원본 PDF 보기',{exact:true}).click();
+ const canvas=dialog.locator('.pdf-original canvas');await expect(canvas).toHaveAttribute('data-rendered-page','1');
+ const hasInk=await canvas.evaluate(c=>{const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=0;i<data.length;i+=4)if(data[i]<100&&data[i+1]<100&&data[i+2]<100&&data[i+3]>0)return true;return false});expect(hasInk).toBe(true);
+ await dialog.getByRole('button',{name:'다음 PDF 페이지'}).click();await expect(canvas).toHaveAttribute('data-rendered-page','2');await dialog.getByRole('button',{name:'PDF 확대'}).click();await expect(canvas).toHaveAttribute('data-rendered-zoom','125');
+ await dialog.getByRole('button',{name:'AI 대본 제작'}).click();await expect(dialog.getByTestId('studio-save-status')).toHaveText('저장됨');
+ const [req]=await Promise.all([page.waitForEvent('download',{timeout:8000}),dialog.getByRole('button',{name:'분석 요청 내보내기'}).click()]);const request=JSON.parse(await readFile(await req.path(),'utf8'));expect(request.sourceSha256).toMatch(/^[a-f0-9]{64}$/);expect(request.original).toBeUndefined();
+ await dialog.getByRole('button',{name:'닫기'}).click();await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByRole('button',{name:'이어서 작업'}).click();await dialog.getByRole('button',{name:'이전',exact:true}).click();await dialog.getByText('원본 PDF 보기',{exact:true}).click();await expect(canvas).toHaveAttribute('data-rendered-page','1');
+ await dialog.getByRole('button',{name:'닫기'}).click();
+ await page.evaluate(hash=>new Promise((resolve,reject)=>{const r=indexedDB.open('cue-deck-studio-v1',1);r.onsuccess=()=>{const db=r.result,t=db.transaction('draft','readwrite');t.objectStore('draft').delete('original:'+hash);t.oncomplete=()=>{db.close();resolve()};t.onerror=reject};r.onerror=reject}),request.sourceSha256);
+ await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByRole('button',{name:'이어서 작업'}).click();await dialog.getByRole('button',{name:'이전',exact:true}).click();await dialog.getByText('원본 PDF 보기',{exact:true}).click();
+ const attach=dialog.getByLabel('원본 PDF 다시 선택');await attach.setInputFiles({...file,buffer:Buffer.concat([file.buffer,Buffer.from('\n')])});await expect(dialog.getByRole('alert')).toContainText('SHA-256 불일치');await expect(canvas).toHaveCount(0);await attach.setInputFiles(file);await expect(canvas).toHaveAttribute('data-rendered-page','1');
+ await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
+});
