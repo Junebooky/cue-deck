@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {MAX_PDF_PAGES} from './document-evidence.mjs';
 import {pdfCanvasScale} from './studio-original.mjs';
 import {openPdfTask} from './extract-pdf.js';
+import OriginalZoom from './OriginalZoom.jsx';
 
 export default function PdfOriginalViewer({original}){
  const [doc,setDoc]=useState(null),[page,setPage]=useState(1),[zoom,setZoom]=useState(100),[width,setWidth]=useState(0),[rendered,setRendered]=useState(null),[error,setError]=useState('');
@@ -48,7 +49,7 @@ export default function PdfOriginalViewer({original}){
   <div className="pdf-original-toolbar"><button aria-label="이전 PDF 페이지" disabled={!doc||page<=1} onClick={()=>setPage(n=>n-1)}>←</button>
   <label className="pdf-page-number"><input aria-label="PDF 페이지 번호" type="number" min="1" max={doc?.numPages??1} value={page} disabled={!doc} onChange={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=1&&n<=doc.numPages)setPage(n)}}/> / {doc?.numPages??'–'}</label>
   <button aria-label="다음 PDF 페이지" disabled={!doc||page>=doc.numPages} onClick={()=>setPage(n=>n+1)}>→</button>
-  <div className="pdf-zoom"><button aria-label="PDF 축소" disabled={!doc||zoom<=50} onClick={()=>setZoom(n=>n-25)}>−</button><button aria-label="PDF 페이지 너비 맞춤" disabled={!doc} onClick={()=>setZoom(100)}>{zoom}%</button><button aria-label="PDF 확대" disabled={!doc||zoom>=200} onClick={()=>setZoom(n=>n+25)}>+</button></div></div>
+  <OriginalZoom format="PDF" zoom={zoom} onChange={setZoom} disabled={!doc}/></div>
   {error&&<p role="alert">{error}</p>}
   <div className="pdf-original-scroll" ref={viewport} aria-busy={!ready&&!error}><div className="pdf-original-paper">
    <canvas ref={canvas} aria-label={'원본 PDF '+page+'페이지'} data-rendered-page={ready?page:undefined} data-rendered-zoom={ready?zoom:undefined} style={{visibility:ready?'visible':'hidden'}}/>

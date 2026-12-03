@@ -8,7 +8,7 @@ import CaptionDraft from './CaptionDraft.jsx';
 import AIAnalysisFlow from './AIAnalysisFlow.jsx';
 import {loadStudioDraft,createStudioWriter,loadStudioOriginal} from './studio-storage.mjs';
 import {sha256Bytes,verifyOriginal} from './studio-original.mjs';
-import OriginalPdfPanel from './OriginalPdfPanel.jsx';
+import OriginalDocumentPanel from './OriginalPdfPanel.jsx';
 import {resolveReview,reviewStats} from './script-review.mjs';
 export default function DocumentImport(){
  const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[progress,setProgress]=useState(''),[query,setQuery]=useState(''),[limit,setLimit]=useState(150);
@@ -39,7 +39,7 @@ export default function DocumentImport(){
  function resumeAI(){const prior=latestSnapshot.current??restorable;if(!prior)return;if(originalRef.current?.hash!==prior.evidence.source.sha256)bindOriginal(null,null);setData(prior.evidence);setInitialAI(prior.session);setStage('ai');setError('')}
  useEffect(()=>{if(!data?.source.sha256||originalRef.current?.hash===data.source.sha256)return;let cancelled=false;setOriginalLoading(true);setOriginalNotice('');bindOriginal(null,null);loadStudioOriginal(data).then(blob=>{if(!cancelled)bindOriginal(data.source.sha256,blob)}).catch(e=>{if(!cancelled)setOriginalNotice(e.message)}).finally(()=>{if(!cancelled)setOriginalLoading(false)});return()=>{cancelled=true}},[data]);
  async function attachOriginal(file){const evidence=data,id=token.current;await verifyOriginal(evidence,file);if(!mounted.current||id!==token.current)return;bindOriginal(evidence.source.sha256,file);setOriginalNotice('');const snapshot=latestSnapshot.current;if(snapshot?.evidence.source.sha256===evidence.source.sha256)saveSnapshot(snapshot)}
- const originalPanel=data?.type==='pdf'?<><OriginalPdfPanel key={data.source.sha256} original={originalRef.current?.hash===data.source.sha256?original:null} loading={originalLoading} onAttach={attachOriginal}/>{originalNotice&&<small role="alert">원본 파일 확인 실패 · {originalNotice}</small>}</>:null;
+ const originalPanel=data?<><OriginalDocumentPanel key={data.source.sha256} evidence={data} original={originalRef.current?.hash===data.source.sha256?original:null} loading={originalLoading} onAttach={attachOriginal}/>{originalNotice&&<small role="alert">원본 파일 확인 실패 · {originalNotice}</small>}</>:null;
 
  const rows=useMemo(()=>data?evidenceRows(data):[],[data]);
  const reviewed=useMemo(()=>analysis?resolveReview(rows,analysis.assignments,overrides):[],[rows,analysis,overrides]);
