@@ -95,3 +95,20 @@ test('AI file exchange asks real source questions, corrects exception, compiles 
  await dialog.getByRole('button',{name:'다음 검수 항목'}).click();await expect(dialog.locator('.preview-frame')).toHaveAttribute('data-kind','black');
  await dialog.getByLabel('전체 대본과 송출 순서를 확인했습니다.').check();const out=page.waitForEvent('download',{timeout:8000});await dialog.getByRole('button',{name:'공연 JSON 내보내기'}).click();const deck=JSON.parse(await readFile(await (await out).path(),'utf8'));expect(deck.frames.map(f=>f.columns[0].lines)).toEqual([['첫 줄'],['다른 가사']]);expect(deck.reviewStatus).toBe('draft-rehearsal');await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
 });
+
+test('AI preparation resumes locally after close and reload without restoring final approval',async({page})=>{
+ const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ const xml='<w:document xmlns:w="'+ns+'"><w:body><w:p><w:r><w:t>가사</w:t></w:r></w:p></w:body></w:document>';
+ const file={name:'resume.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(zipSync({'word/document.xml':strToU8(xml)}))};
+ const json=(name,value)=>({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
+ await page.goto('/');await page.getByRole('button',{name:'대본 가져오기'}).click();const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});await dialog.getByLabel('원본 대본 파일').setInputFiles(file);await dialog.getByRole('button',{name:'AI 대본 제작'}).click();
+ const [req]=await Promise.all([page.waitForEvent('download',{timeout:8000}),dialog.getByRole('button',{name:'분석 요청 내보내기'}).click()]);const request=JSON.parse(await readFile(await req.path(),'utf8'));
+ const header=artifactType=>({artifactType,schemaVersion:1,masterRulesVersion:request.masterRulesVersion,sourceSha256:request.sourceSha256});
+ await dialog.getByLabel('AI 질문 가져오기',{exact:true}).setInputFiles(json('q.json',{...header('cue-deck-analysis-questions'),questions:[{id:'q',pattern:'가사',prompt:'유형?',exampleRowIds:['b-1'],options:['lyric','dialogue','review']}]}));
+ await dialog.getByLabel('작품 이름').fill('저장 테스트');await dialog.getByLabel('유형?').selectOption('lyric');await expect(dialog.getByTestId('studio-save-status')).toHaveText('저장됨');
+ await dialog.getByRole('button',{name:'닫기'}).click();await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByRole('button',{name:'이어서 작업'}).click();await expect(dialog.getByLabel('작품 이름')).toHaveValue('저장 테스트');await expect(dialog.getByLabel('유형?')).toHaveValue('lyric');
+ const [ans]=await Promise.all([page.waitForEvent('download',{timeout:8000}),dialog.getByRole('button',{name:'답변 내보내기'}).click()]);const answers=JSON.parse(await readFile(await ans.path(),'utf8'));
+ await dialog.getByLabel('AI 분석 결과 가져오기',{exact:true}).setInputFiles(json('result.json',{...header('cue-deck-analysis-result'),answers:answers.answers,assignments:[{id:'b-1',kind:'lyric',voiceMode:'solo',parts:[{start:0,end:2,role:'caption',actor:'지수'}]}]}));
+ await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toBeDisabled();await dialog.getByLabel('전체 대본과 송출 순서를 확인했습니다.').check();await expect(dialog.getByTestId('studio-save-status')).toHaveText('저장됨');
+ await dialog.getByRole('button',{name:'닫기'}).click();await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByRole('button',{name:'이어서 작업'}).click();await expect(dialog.getByLabel('전체 대본과 송출 순서를 확인했습니다.')).not.toBeChecked();await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toBeDisabled();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
+});

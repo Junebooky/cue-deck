@@ -15,7 +15,8 @@ export function validateStudioSnapshot(value){
  if(s.questionFile){questionFile={...s.questionFile,questions:validateQuestions(request,s.questionFile)};
   if(!plain(s.answers))fail('저장된 답변 형식 오류');
   const known=new Map(questionFile.questions.map(q=>[q.id,q]));
-  for(const [id,kind] of Object.entries(s.answers)){if(!known.get(id)?.options.includes(kind))fail('저장된 답변 오류');answers[id]=kind}
+  for(const [id,kind] of Object.entries(s.answers)){if(!known.get(id)?.options.includes(kind))fail('저장된 답변 오류')}
+  answers=Object.fromEntries(Object.entries(s.answers));
  }else if(s.confirmed||s.response||Object.keys(s.answers??{}).length)fail('저장된 질문 누락');
  if(s.confirmed){confirmed=confirmAnalysisAnswers(request,questionFile,answers);
   if(JSON.stringify(confirmed)!==JSON.stringify(s.confirmed))fail('저장된 답변 확인 정보 불일치');
@@ -61,10 +62,18 @@ async function transaction(mode,action){
 // Serialize this renderer's pending writes; optimistic generation protects other tabs.
 let queue=Promise.resolve();
 export function loadStudioDraft(){return queue.then(()=>transaction('readonly',record=>recoverStudioRecord(record)))}
-export function saveStudioDraft(snapshot,expectedGeneration){
- const operation=queue.then(()=>transaction('readwrite',(record,store)=>{
-  const next=nextStudioRecord(record,snapshot,expectedGeneration);store.put(next,KEY);
-  return {generation:next.generation,snapshot:next.current,recovered:false};
- }));
+function enqueueWrite(snapshot,getGeneration,onGeneration){
+ const operation=queue.then(async()=>{
+  const result=await transaction('readwrite',(record,store)=>{
+   const next=nextStudioRecord(record,snapshot,getGeneration());store.put(next,KEY);
+   return {generation:next.generation,snapshot:next.current,recovered:false};
+  });
+  onGeneration?.(result.generation);return result;
+ });
  queue=operation.catch(()=>{});return operation;
+}
+export function saveStudioDraft(snapshot,expectedGeneration){return enqueueWrite(snapshot,()=>expectedGeneration)}
+export function createStudioWriter(initialGeneration){
+ let generation=initialGeneration;
+ return snapshot=>enqueueWrite(snapshot,()=>generation,next=>{generation=next});
 }

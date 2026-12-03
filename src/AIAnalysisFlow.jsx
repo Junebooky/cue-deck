@@ -1,4 +1,4 @@
-import React,{useMemo,useRef,useState,useEffect} from 'react';
+import React,{useMemo,useRef,useState,useEffect,useLayoutEffect} from 'react';
 import {buildAnalysisRequest,validateQuestions,confirmAnalysisAnswers,validateAnalysisResult} from './analysis-protocol.mjs';
 import {analysisReviewItems,compileAnalysis} from './analysis-compiler.mjs';
 import {readAnalysisFile,makeReviewRecord,replaceAssignment,correctionDraft,downloadAnalysis,retainDecisions} from './analysis-flow.mjs';
@@ -26,9 +26,12 @@ function Correction({row,assignment,actors,onSave,onCancel}){
  {draft.parts&&<small>원문 범위 분할 자체가 잘못된 경우 수정된 분석 결과를 다시 가져오세요.</small>}
  {error&&<p role="alert">{error}</p>}<footer><button onClick={onCancel}>취소</button><button className="primary" disabled={draft.kind==='review'||draft.voiceMode==='unresolved'} onClick={()=>{try{onSave(draft)}catch(e){setError(e.message)}}}>수정 적용</button></footer></div>;
 }
-export default function AIAnalysisFlow({evidence,onBack,onExport}){
+export default function AIAnalysisFlow({evidence,initial,onSnapshot,saveStatus,onBack,onExport}){
  const request=useMemo(()=>buildAnalysisRequest(evidence),[evidence]),name=baseName(evidence.source.name);
- const [title,setTitle]=useState(name),[questionFile,setQuestionFile]=useState(null),[answers,setAnswers]=useState({}),[confirmed,setConfirmed]=useState(null),[response,setResponse]=useState(null),[decisions,setDecisions]=useState([]),[stage,setStage]=useState('questions'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[mode,setMode]=useState(''),[editing,setEditing]=useState(null),[cursor,setCursor]=useState(0),[final,setFinal]=useState(false);
+ const [title,setTitle]=useState(initial?.title??name.slice(0,100)),[questionFile,setQuestionFile]=useState(initial?.questionFile??null),[answers,setAnswers]=useState(initial?.answers??{}),[confirmed,setConfirmed]=useState(initial?.confirmed??null),[response,setResponse]=useState(initial?.response??null),[decisions,setDecisions]=useState(initial?.decisions??[]),[stage,setStage]=useState(initial?.stage??'questions'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[mode,setMode]=useState(''),[editing,setEditing]=useState(null),[cursor,setCursor]=useState(initial?.cursor??0),[final,setFinal]=useState(false);
+ // Store only committed workflow state, not transient menus or final approval.
+ const snapshot=useMemo(()=>({schemaVersion:1,evidence,session:{title,questionFile,answers,confirmed,response,decisions,stage,cursor}}),[evidence,title,questionFile,answers,confirmed,response,decisions,stage,cursor]);
+ useLayoutEffect(()=>{onSnapshot?.(snapshot)},[snapshot,onSnapshot]);
  const token=useRef(0);useEffect(()=>()=>{token.current++},[]);
  const questions=questionFile?.questions??[],rowMap=useMemo(()=>new Map(request.rows.map(r=>[r.id,r])),[request]);
  const ready=useMemo(()=>{if(!response||!confirmed)return null;try{
@@ -55,11 +58,11 @@ export default function AIAnalysisFlow({evidence,onBack,onExport}){
  function correct(assignment){const next=replaceAssignment(evidence,request,confirmed,response,assignment,decisions);setResponse(next.response);setDecisions(next.decisions);setEditing(null);setMode('');setFinal(false);setCursor(0)}
  const back=()=>{if(busy)return;if(stage==='questions')onBack();else if(stage==='result'){setStage('questions');setError('')}else{setStage('result');setError('');setFinal(false);setEditing(null)}};
  return <section className="ai-flow">
- <header><div className="ai-flow-heading"><h3>{stage==='questions'?'작성 규칙 확인':stage==='result'?'분석 결과 가져오기':'대본 검수'}</h3><small>{stage==='questions'||stage==='result'?'2 / 3':'3 / 3'}</small></div><p>{name} · 외부 AI 파일 연동</p></header>
+ <header><div className="ai-flow-heading"><h3>{stage==='questions'?'작성 규칙 확인':stage==='result'?'분석 결과 가져오기':'대본 검수'}</h3><span className="studio-save-state" data-state={saveStatus?.state} data-testid="studio-save-status" aria-live="polite">{saveStatus?.state==='error'?'저장 실패':saveStatus?.state==='saved'?(saveStatus.message||'저장됨'):'저장 중…'}</span><small>{stage==='questions'||stage==='result'?'2 / 3':'3 / 3'}</small></div><p>{name} · 외부 AI 파일 연동</p>{saveStatus?.state==='error'&&<p role="alert">{saveStatus.message} · 종료하면 최신 변경 내용이 유실될 수 있습니다.</p>}</header>
  {stage==='questions'&&<>
  {!questionFile?<><p>분석 요청 JSON을 외부 AI에 전달하고, 받은 질문 JSON을 가져오세요. 문서는 자동 전송되지 않습니다.</p><button className="primary" onClick={()=>downloadAnalysis(request,name+'.request.json')}>분석 요청 내보내기</button><JsonInput label="AI 질문 가져오기" busy={busy} onFile={f=>importFile(f,'questions')}/></>:<>
  <label>작품 이름<input value={title} maxLength={100} onChange={e=>setTitle(e.target.value)}/></label>
- <div className="ai-question-list">{questions.map(q=><article key={q.id}><strong>{q.prompt}</strong>{q.exampleRowIds.map(id=><SourceText key={id} row={rowMap.get(id)}/>)}<select aria-label={q.prompt} value={answers[q.id]??''} onChange={e=>setAnswers(a=>({...a,[q.id]:e.target.value}))}><option value="" disabled>유형 선택</option>{q.options.map(k=><option key={k} value={k}>{labels[k]}</option>)}</select></article>)}</div>
+ <div className="ai-question-list">{questions.map(q=><article key={q.id}><strong>{q.prompt}</strong>{q.exampleRowIds.map(id=><SourceText key={id} row={rowMap.get(id)}/>)}<select aria-label={q.prompt} value={answers[q.id]??''} onChange={e=>{const value=e.target.value;setAnswers(a=>({...a,[q.id]:value}));setConfirmed(null);resetResult()}}><option value="" disabled>유형 선택</option>{q.options.map(k=><option key={k} value={k}>{labels[k]}</option>)}</select></article>)}</div>
  {questions.length===0&&<p>추가 질문이 없습니다. 답변 파일을 전달해 분석을 계속하세요.</p>}
  <button className="primary" disabled={busy||!title.trim()||questions.some(q=>!answers[q.id])} onClick={confirmAnswers}>답변 내보내기</button><details><summary>질문 파일 교체</summary><JsonInput label="AI 질문 다시 가져오기" busy={busy} onFile={f=>importFile(f,'questions')}/></details></>}
  </>}
