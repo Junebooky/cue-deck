@@ -1,9 +1,10 @@
 // Separate local review record; no show mutation or automatic approval.
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function sourceMapRecord(record,binding){
- if(record==null)return {generation:0,review:null};
+ if(record==null)return {generation:0,review:null,differentBinding:false};
  if(!Number.isSafeInteger(record.generation)||record.generation<1||!record.review)throw Error('원본 연결 저장 기록 오류');
- return {generation:record.generation,review:same(record.review.binding,binding)?record.review:null};
+ const matches=same(record.review.binding,binding);
+ return {generation:record.generation,review:matches?record.review:null,differentBinding:!matches};
 }
 export function nextSourceMapRecord(record,review,expectedGeneration){
  const current=sourceMapRecord(record,review.binding);

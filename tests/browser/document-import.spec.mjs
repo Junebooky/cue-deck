@@ -92,7 +92,7 @@ test('AI file exchange asks real source questions, corrects exception, compiles 
  const overview=dialog.getByTestId('studio-review-overview');
  await dialog.getByRole('button',{name:'기존 공연 수정 이력'}).click();
  await expect(dialog.getByLabel('보호 대상 자막')).toBeVisible();
- await expect(dialog.getByText('새로 가져온 원본입니다. 기존 공연과의 연결은 아직 확인하지 않았어요.')).toBeVisible();
+ await expect(dialog.getByText('수정 이력 화면에서는 원본 연결을 표시하지 않아요.')).toBeVisible();
  await expect(overview).toHaveCount(0);await expect(dialog.getByRole('button',{name:'공연 JSON 내보내기'})).toHaveCount(0);
  await dialog.getByRole('button',{name:'AI 자막 검수로 돌아가기'}).click();
  await expect(dialog.getByRole('status')).toContainText('2개 확인 필요');

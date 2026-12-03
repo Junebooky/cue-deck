@@ -6,7 +6,7 @@ const mapping={binding,blocks:[{blockId:'b1'},{blockId:'b2'}]};
 test('save one separate record and reject stale generations, never reuse decisions on another binding',()=>{
  const review=updateMapDecision(mapping,null,{blockId:'b1',action:'unlinked',reason:'checked'});
  const saved=nextSourceMapRecord(null,review,0);assert.equal(saved.generation,1);assert.deepEqual(sourceMapRecord(saved,binding).review,review);
- assert.equal(sourceMapRecord(saved,{...binding,deckSha256:'new'}).review,null);
+ assert.equal(sourceMapRecord(saved,{...binding,deckSha256:'new'}).review,null);assert.equal(sourceMapRecord(saved,{...binding,deckSha256:'new'}).differentBinding,true);
  assert.throws(()=>nextSourceMapRecord(saved,review,0));
  assert.throws(()=>updateMapDecision({...mapping,binding:{...binding,deckSha256:'new'}},review,review.decisions[0]));
 });
