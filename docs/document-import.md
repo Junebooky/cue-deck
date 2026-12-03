@@ -7,3 +7,6 @@ Open 대본 가져오기 while off-air. Select PDF or DOCX, review original sour
 
 ## Phase 02 foundation
 Rule confirmation is integrated in the import dialog. Only detected format patterns are shown; suggestions are local heuristics, not AI. No rule is applied until explicitly selected; ambiguous, conflicting, OCR-required and unmatched rows remain review-only. Profiles are saved by explicit work name in local browser/Electron storage and selected manually for reuse. Exported evidence includes the confirmed profile and candidate assignments. No approved performance package is generated. External AI/provider, secure opt-in and PDF rendered style evidence remain separate future work.
+
+## Phase 03 foundation: classification review
+Unresolved rows are listed first, with an all-rows filter to correct profile matches. Blank paragraphs stay in source evidence but do not require semantic classification. OCR placeholders block approval. Manual overrides retain source IDs and text; editing or changing a profile invalidates approval. Evidence export includes draft or classification-approved annotations, never a playable package. Review state is session-local until export; no automatic activation. AI provider integration and deterministic subtitle compilation are not implemented in this step.

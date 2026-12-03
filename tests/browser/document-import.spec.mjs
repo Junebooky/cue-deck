@@ -43,3 +43,17 @@ test('profile rules require explicit selection and can be reused without affecti
  await page.reload();await page.getByRole('button',{name:'대본 가져오기'}).click();await dialog.getByLabel('원본 대본 파일').setInputFiles(file);await dialog.getByRole('button',{name:'규칙 확인'}).click();await dialog.getByLabel('기존 작품 프로필').selectOption('작품 A');await expect(dialog.getByLabel('굵은 글씨')).toHaveValue('lyric');
  await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
 });
+
+test('review keeps raw text, permits correction, and exports only classification approval',async({page})=>{
+ const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ const xml='<w:document xmlns:w="'+ns+'"><w:body><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>가사 예시</w:t></w:r></w:p><w:p><w:r><w:t>일반 문장</w:t></w:r></w:p><w:p/></w:body></w:document>';
+ const file={name:'review.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(zipSync({'word/document.xml':strToU8(xml)}))};
+ await page.goto('/');await page.getByRole('button',{name:'대본 가져오기'}).click();
+ const dialog=page.getByRole('dialog',{name:'원본 대본 분석'});await dialog.getByLabel('원본 대본 파일').setInputFiles(file);
+ await dialog.getByRole('button',{name:'규칙 확인'}).click();await dialog.getByLabel('작품 이름').fill('작품 검수');await dialog.getByLabel('굵은 글씨').selectOption('lyric');await dialog.getByRole('button',{name:'규칙 저장'}).click();
+ await dialog.getByRole('button',{name:'검수하기'}).click();await expect(dialog.getByRole('button',{name:'분류 확정'})).toBeDisabled();await expect(dialog.locator('.script-review-list article')).toHaveCount(1);
+ await dialog.getByLabel('b-2 분류').selectOption('dialogue');await expect(dialog.getByRole('status')).toContainText('2 / 2');await dialog.getByRole('button',{name:'전체',exact:true}).click();await expect(dialog.locator('.script-review-list article')).toHaveCount(2);
+ await dialog.getByLabel('b-1 분류').selectOption('review');await expect(dialog.getByRole('button',{name:'분류 확정'})).toBeDisabled();await dialog.getByLabel('b-1 분류').selectOption('lyric');
+ await dialog.getByRole('button',{name:'이전'}).click();await dialog.getByRole('button',{name:'검수하기'}).click();await expect(dialog.getByRole('button',{name:'분류 확정'})).toBeEnabled();await dialog.getByRole('button',{name:'분류 확정'}).click();
+ await expect(dialog.getByRole('status')).toContainText('분류 확정');await dialog.getByRole('button',{name:'닫기'}).click();await expect(page.locator('.program-frame')).toHaveAttribute('data-kind','opening');
+});
