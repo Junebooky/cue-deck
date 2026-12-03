@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildCaptionDraft,initialCueDraft,cueProblems,previewDraftFrames} from '../src/caption-draft.mjs';
+import {buildCaptionDraft,initialCueDraft,cueProblems,previewDraftFrames,canGroupSoloRows} from '../src/caption-draft.mjs';
 import {buildReaderSteps} from '../src/reader-steps.mjs';
 const rows=[{id:'a',text:'1930년 경성',location:'1',runs:[]},{id:'b',text:'지수: 한 줄\n두 줄\n세 줄',location:'2',runs:[]},{id:'c',text:'대사',location:'3',runs:[]},{id:'d',text:'NAR. 설명',location:'4',runs:[]}];
 const approval={status:'classification-approved',assignments:['place','lyric','dialogue','nar'].map((kind,i)=>({id:rows[i].id,kind}))};
@@ -26,3 +26,16 @@ test('explicit two-lane ranges preserve text and reject overlaps',()=>{
 });
 
 test('editing preview and compiled audience frames share the exact line splitting',()=>{const row={...rows[1],kind:'lyric'};const preview=previewDraftFrames(row,drafts.b);const compiled=buildCaptionDraft(args).deck.frames.slice(1).map(({kind,columns})=>({kind,columns}));assert.deepEqual(preview,compiled);});
+
+test('adjacent approved solo lines group with explicit source membership and never cross separators',()=>{
+ const r=[{id:'a',text:'지수: 첫 줄',kind:'lyric',sequenceGroup:'body-0'},{id:'b',text:'지수: 둘째 줄',kind:'lyric',sequenceGroup:'body-0'},{id:'c',text:'지수: 셋째 줄',kind:'lyric',sequenceGroup:'body-0'}];
+ const a={mode:'solo',actor:'지수',text:'첫 줄',confirmed:true},b={...a,text:'둘째 줄'},c={...a,text:'셋째 줄'};
+ const input={...args,rows:r,approval:{status:'classification-approved',assignments:r.map(({id,kind})=>({id,kind}))},drafts:{a,b,c}};
+ const d=buildCaptionDraft(input).deck;assert.equal(d.frames.length,2);assert.deepEqual(d.frames[0].columns[0].lines,['첫 줄','둘째 줄']);assert.deepEqual(d.frames[0].sourceBlockIds,['source-a','source-b']);assert.deepEqual(d.blocks.map(x=>x.text),r.map(x=>x.text));
+ assert.equal(canGroupSoloRows(r[0],r[1],a,{...b,keepSeparate:true}),false);
+ assert.equal(canGroupSoloRows(r[0],{...r[1],sequenceGroup:'body-2'},a,b),false);
+ assert.equal(canGroupSoloRows(r[0],{...r[1],kind:'dialogue'},a,b),false);
+ assert.equal(canGroupSoloRows(r[0],r[1],a,{...b,actor:'경성'}),false);
+ assert.equal(canGroupSoloRows({...r[0],sequenceGroup:undefined},r[1],a,b),false);
+ assert.equal(buildCaptionDraft({...input,drafts:{a,b:{...b,keepSeparate:true},c}}).deck.frames.length,3);
+});

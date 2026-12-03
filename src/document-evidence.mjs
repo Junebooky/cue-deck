@@ -29,6 +29,6 @@ export function pdfLines(page){
 export function evidenceRows(doc){
  if(doc.type==='pdf')return doc.pages.flatMap(p=>p.needsOCR?[{id:'page-'+p.number,location:'p.'+p.number,text:'[텍스트 추출 불가 · OCR 필요]',runs:[],ocrRequired:true}]:pdfLines(p).map((l,i)=>({id:'p'+p.number+'-line'+i,location:'p.'+p.number+' · '+(i+1),text:l.text,runs:[]})));
  const result=[];
- function walk(nodes){for(const n of nodes){if(n.kind==='paragraph')result.push({id:n.id,location:n.id,text:n.text,runs:n.runs,style:n.style});else for(const row of n.rows)for(const cell of row.cells)walk(cell.blocks)}}
- walk(doc.blocks);return result;
+ function walk(nodes,body=false){let segment=0;for(const n of nodes){if(n.kind==='paragraph')result.push({id:n.id,location:n.id,text:n.text,runs:n.runs,style:n.style,...(body?{sequenceGroup:'body-'+segment}:{})});else{segment++;for(const row of n.rows)for(const cell of row.cells)walk(cell.blocks);segment++}}}
+ walk(doc.blocks,true);return result;
 }

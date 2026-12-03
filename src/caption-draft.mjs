@@ -1,13 +1,14 @@
 import {validatePackage} from './model.mjs';
+import {sourceActorPrefix} from './studio-cast.mjs';
 const allowed=new Set(['lyric','dialogue','nar','direction','place','heading','blank']);
 const nonblank=s=>typeof s==='string'&&s.trim().length>0;
 const lines=s=>s.replace(/\r\n?/g,'\n').split('\n');
 const chunks=a=>Array.from({length:Math.ceil(a.length/2)},(_,i)=>a.slice(i*2,i*2+2));
 const runFlags=r=>({text:r.text,...(typeof r.format?.bold==='boolean'?{bold:r.format.bold}:{}),...(typeof r.format?.italic==='boolean'?{italic:r.format.italic}:{}),...(r.format?.color&&!r.format?.themeColor?{red:/^(FF0000|C00000|CC0000)$/i.test(r.format.color)}:{})});
 export function initialCueDraft(row,kind){
- const match=kind==='lyric'?row.text.match(/^([^:\n\r：]{1,24})[:：][ \t]*(\S[\s\S]*)$/u):null;
+ const match=kind==='lyric'?sourceActorPrefix(row.text):null;
  // All defaults remain drafts; source text is never rewritten.
- return {actor:match?.[1].trim()??'',text:match?.[2]??row.text.trim(),mode:kind==='lyric'?'pending':'place',confirmed:false};
+ return {actor:match?.actor??'',text:match?.text??row.text.trim(),mode:kind==='lyric'?'pending':'place',confirmed:false};
 }
 export function prepareRows(rows,approval){
  if(approval?.status!=='classification-approved'||!Array.isArray(approval.assignments))throw Error('먼저 대본 분류를 확정하세요.');
@@ -47,6 +48,14 @@ export function previewDraftFrames(row,d){
  }
  return chunks(lines(d.text)).map(l=>({kind:'solo',columns:[{actor:d.actor.trim(),lines:l}]}));
 }
+// Group only adjacent Word body rows with one approved line each, identical actor,
+ // no table/page boundary, no manual split. PDF reading order stays unverified.
+export function canGroupSoloRows(first,second,a,b,{requireConfirmed=true}={}){
+ if(!first||!second||first.kind!=='lyric'||second.kind!=='lyric'||!first.sequenceGroup||first.sequenceGroup!==second.sequenceGroup)return false;
+ if(!a||!b||a.mode!=='solo'||b.mode!=='solo'||a.keepSeparate||b.keepSeparate)return false;
+ if(requireConfirmed&&(!a.confirmed||!b.confirmed))return false;
+ return nonblank(a.actor)&&a.actor.trim()===b.actor?.trim()&&nonblank(a.text)&&nonblank(b.text)&&lines(a.text).length===1&&lines(b.text).length===1&&!cueProblems(first,{...a,confirmed:true}).length&&!cueProblems(second,{...b,confirmed:true}).length;
+}
 export function buildCaptionDraft({rows,approval,drafts,title,productionId,revision='studio-1',source}){
  if(!nonblank(title)||!nonblank(productionId))throw Error('작품 정보가 필요합니다.');
  const annotated=prepareRows(rows,approval);
@@ -58,17 +67,22 @@ export function buildCaptionDraft({rows,approval,drafts,title,productionId,revis
  }
  addScene('전체 대본');
  const pushFrame=(block,kind,columns,ordinal,ids)=>{frames.push({id:block.id+'-cue-'+ordinal,blockId:block.id,kind,trigger:columns[0]?.lines.find(nonblank)??'BLACK',columns,...(ids?{sourceBlockIds:ids}:{})})};
- for(const row of annotated){
+ const covered=new Set();
+ for(const [rowIndex,row] of annotated.entries()){
   const id='source-'+row.id,kind=row.kind,d=drafts[row.id]??initialCueDraft(row,kind);
   if(kind==='heading'){
    const m=row.text.trim().match(/^([12])\s*막(?:\s|$|[:：])/);if(m)act=Number(m[1]);
    const number=row.text.match(/\bM\d{1,3}\b/i)?.[0]?.toUpperCase();addScene(row.text.trim(),number);
   }
   // Preserve the exact imported row, including speaker labels, punctuation and empty lines.
-  const block={id,sceneId:scene.id,kind:kind==='blank'?'direction':kind,actor:kind==='lyric'?(d.mode==='overlap'?d.actor.trim()+' / '+d.actor2.trim():d.actor.trim()):kind==='nar'?'NAR':'',text:row.text,sourceRef:{rowId:row.id,location:row.location},...(row.runs?.length?{runs:row.runs.map(runFlags)}:{})};
+  const block={id,sceneId:scene.id,kind:kind==='blank'?'direction':kind,actor:kind==='lyric'?(d.mode==='overlap'?d.actor.trim()+' / '+d.actor2.trim():d.actor.trim()):kind==='nar'?'NAR':kind==='dialogue'?(sourceActorPrefix(row.text)?.actor??''):'',text:row.text,sourceRef:{rowId:row.id,location:row.location},...(row.runs?.length?{runs:row.runs.map(runFlags)}:{})};
   blocks.push(block);
   // Drama and NAR stay in the original reader order as BLACK holds.
-  if(!['lyric','place'].includes(kind))continue;
+  if(!['lyric','place'].includes(kind)||covered.has(row.id))continue;
+  const following=annotated[rowIndex+1],nextDraft=following&&drafts[following.id];
+  if(canGroupSoloRows(row,following,d,nextDraft)){
+   pushFrame(block,'solo',[{actor:d.actor.trim(),lines:[d.text,nextDraft.text]}],1,[id,'source-'+following.id]);covered.add(following.id);continue;
+  }
   const output=previewDraftFrames(row,d);
   output.forEach((f,i)=>pushFrame(block,f.kind,f.columns,i+1,output.length===1?[id]:undefined));
  }
